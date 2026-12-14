@@ -1,0 +1,32 @@
+{
+  "name": "certtrail",
+  "version": "1.10.0",
+  "private": true,
+  "type": "module",
+  "description": "证迹 CertTrail —— 本地优先的开源证件维护与考取追踪应用",
+  "keywords": [
+    "certificates",
+    "credential",
+    "local-first",
+    "offline",
+    "pwa",
+    "继续教育"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "dev": "node scripts/serve.mjs --open",
+    "build:exe": "node scripts/build-exe.mjs",
+    "test": "node tests/all.mjs",
+    "test:unit": "node tests/run.mjs",
+    "test:store": "node tests/store.mjs",
+    "test:views": "node tests/views.mjs",
+    "check": "node scripts/check-imports.mjs",
+    "validate": "node scripts/validate-seed.mjs",
+    "e2e": "node scripts/e2e.mjs",
+    "icons": "python scripts/make-icons.py"
+  }
+}

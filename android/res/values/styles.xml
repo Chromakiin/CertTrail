@@ -1,0 +1,9 @@
+<resources>
+    <style name="Trail" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">#f6f5f1</item>
+        <item name="android:colorAccent">#176e69</item>
+        <item name="android:statusBarColor">#f6f5f1</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:navigationBarColor">#176e69</item>
+    </style>
+</resources>

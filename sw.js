@@ -1,0 +1,101 @@
+/**
+ * Service Worker：让证迹在断网时也能打开。
+ *
+ * 策略：
+ *   - 导航请求：网络优先，失败回落缓存（保证更新能拿到新壳）
+ *   - 静态资源：缓存优先，后台静默更新（stale-while-revalidate）
+ *
+ * 版本号变化时会清理旧缓存，避免用户长期看到旧代码。
+ */
+const VERSION = 'certtrail-v12';
+const SHELL = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './assets/styles/app.css',
+  './assets/js/app.js',
+  './assets/js/checks.js','./assets/js/bulk.js','./assets/js/views/flight.js','./assets/js/nationality.js','./assets/js/history.js','./assets/js/schools.js','./assets/js/papers.js',
+  ...['tesseract.min.js','worker.min.js','tesseract-core-lstm.wasm.js','chi_sim.traineddata','eng.traineddata','pdf.min.js','pdf.worker.min.js'].map(x=>'./assets/offline/'+x),
+  './assets/js/entry.js',
+  './assets/js/ui.js',
+  './assets/js/utils.js',
+  './assets/js/icons.js',
+  './assets/js/db.js',
+  './assets/js/identity.js',
+  './assets/js/model.js',
+  './assets/js/store.js',
+  './assets/js/charts.js',
+  './assets/js/seed.js',
+  './assets/js/sample.js',
+  './assets/js/profile.js',
+  './assets/js/eligibility.js',
+  './assets/js/views/dashboard.js',
+  './assets/js/views/certificates.js',
+  './assets/js/views/detail.js',
+  './assets/js/views/editor.js',
+  './assets/js/views/exams.js',
+  './assets/js/views/catalog.js',
+  './assets/js/views/profile.js',
+  './assets/js/views/plan.js',
+  './assets/js/views/settings.js',
+  './assets/js/views/onboarding.js',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(VERSION)
+      .then((cache) => cache.addAll(SHELL).catch(() => {
+        // 某个资源 404 不该让整个安装失败
+        return Promise.all(SHELL.map((url) => cache.add(url).catch(() => null)));
+      }))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(
+        keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))
+      ))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // 导航：网络优先，断网回落缓存
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((res) => {
+          const copy = res.clone();
+          caches.open(VERSION).then((c) => c.put(request, copy)).catch(() => {});
+          return res;
+        })
+        .catch(() => caches.match(request).then((hit) => hit || caches.match('./index.html')))
+    );
+    return;
+  }
+
+  // 静态资源：缓存优先 + 后台更新
+  event.respondWith(
+    caches.match(request).then((hit) => {
+      const network = fetch(request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(request, copy)).catch(() => {});
+          }
+          return res;
+        })
+        .catch(() => hit);
+      return hit || network;
+    })
+  );
+});

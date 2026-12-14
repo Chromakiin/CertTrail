@@ -1,0 +1,49 @@
+{
+  "name": "证迹 CertTrail",
+  "short_name": "证迹",
+  "description": "本地优先的证件维护与考取追踪工具：有效期、继续教育、签注提醒，以及同领域后续考试的备考计划。",
+  "lang": "zh-CN",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f6f5f1",
+  "theme_color": "#f6f5f1",
+  "categories": ["productivity", "education", "utilities"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./assets/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "录入新证件",
+      "short_name": "录入",
+      "url": "./index.html#/certs?new=1",
+      "description": "直接打开证件录入"
+    },
+    {
+      "name": "维护计划",
+      "short_name": "计划",
+      "url": "./index.html#/plan",
+      "description": "查看所有待办与到期事项"
+    }
+  ]
+}

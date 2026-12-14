@@ -1,0 +1,16 @@
+dist/
+vendor/
+.e2e-shots/
+node_modules/
+*.jks
+*.p12
+*.keystore
+*.pem
+*.key
+*.apk
+*.exe
+*.log
+.env*
+__pycache__/
+local.properties
+password.txt

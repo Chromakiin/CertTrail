@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5f1">
+  <meta name="description" content="证迹 CertTrail：本地优先的证件管理工具。跟踪证件有效期、继续教育学时、延期签注，以及同领域后续考试的备考计划。所有数据只保存在你的浏览器里。">
+  <meta name="color-scheme" content="light dark">
+
+  <title>证迹 · 证件维护与考取追踪</title>
+
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./assets/icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./assets/icons/icon-192.png">
+  <link rel="stylesheet" href="./assets/styles/app.css">
+
+  <style>
+    /* 首屏防闪烁：JS 起来之前先铺一层底色 */
+    html { background: #f6f5f1; }
+    html[data-theme="dark"] { background: #14171a; }
+    @media (prefers-color-scheme: dark) {
+      html:not([data-theme="light"]) { background: #14171a; }
+    }
+    #boot {
+      display: grid;
+      place-items: center;
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      color: #7c848c;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+  <div id="root">
+    <div id="boot">正在加载证迹…</div>
+  </div>
+
+  <script type="module" src="./assets/js/app.js"></script>
+  <noscript>
+    <div style="padding:40px;text-align:center;font-family:sans-serif">
+      <h1>需要启用 JavaScript</h1>
+      <p>证迹是完全在本地运行的单页应用，所有逻辑都在浏览器里执行。</p>
+    </div>
+  </noscript>
+</body>
+</html>
