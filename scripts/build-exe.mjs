@@ -38,6 +38,7 @@ const buildDir = path.join(root, '.build');
 /* 需要打进 exe 的前端文件（相对 root）。用白名单而不是全部拷贝，
    避免把 tests / scripts / 构建产物本身也卷进去。 */
 const INCLUDE = [
+  'LICENSE', 'THIRD_PARTY_NOTICES.md',
   'index.html',
   'manifest.webmanifest',
   'assets/styles/app.css',

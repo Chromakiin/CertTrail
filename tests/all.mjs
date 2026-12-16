@@ -22,6 +22,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '..');
 
 const STEPS = [
+  { name:'许可与项目元数据', file:'tests/metadata.mjs' },
   { name:'法考、身份维护、OCR、分科和加密往返', file:'tests/release.mjs' },
   { name:'多段档案、学校与国籍提醒', file:'tests/history.mjs' },
   { name: '证种数据校验', file: 'scripts/validate-seed.mjs' },

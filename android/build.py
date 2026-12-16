@@ -40,6 +40,8 @@ with TemporaryDirectory(dir=out.parent) as tmp:
         z.writestr('assets/index.html', html.replace('<script type="module"',
                    '<script src="./assets/bridge.js"></script><script type="module"'))
         z.write(android/'bridge.js', 'assets/assets/bridge.js')
+        for notice in ('LICENSE', 'THIRD_PARTY_NOTICES.md'):
+            z.write(root/notice, 'assets/' + notice)
         z.write(root/'manifest.webmanifest', 'assets/manifest.webmanifest')
         for path in sorted((root/'assets').rglob('*')):
             if path.is_file():
