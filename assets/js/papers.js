@@ -3,7 +3,7 @@ import {readFileAsDataURL,uid} from './utils.js';
 import {CERT_TEMPLATES} from './seed.js';
 
 const dir=new URL('../offline/',import.meta.url).href;
-const fields={name:'证件名称',number:'证书编号',holder:'持证人',issuer:'签发机构',issuedOn:'发证日期',expiresOn:'到期日',school:'学校'};
+const fields={identityNumber:'身份证号',examDate:'考试日期',total:'总分',rank:'名次',subjects:'分科成绩',name:'证件名称',number:'证书编号',holder:'持证人',issuer:'签发机构',issuedOn:'发证日期',expiresOn:'到期日',school:'学校'};
 const src=a=>a?.dataUrl?.dataUrl||a?.dataUrl||'';
 const pdf=a=>/^data:application\/pdf[;,]/i.test(src(a));
 const photo=a=>/^data:image\/(jpeg|png|webp|bmp)[;,]/i.test(src(a));
@@ -65,12 +65,32 @@ function dateOf(s){
  const [y,mo,d]=m.slice(1).map(Number),dt=new Date(y,mo-1,d);
  return dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d?[y,String(mo).padStart(2,'0'),String(d).padStart(2,'0')].join('-'):'';
 }
+export function validIdentity(id){
+ if(!/^[1-9]\d{16}[\dX]$/.test(id)||!dateOf(id.slice(6,14)))return false
+ const sum=[7,9,10,5,8,4,2,1,6,3,7,9,10,5,8,4,2].reduce((a,w,i)=>a+w*Number(id[i]),0)
+ return '10X98765432'[sum%11]===id[17]
+}
 export function extractFields(raw){
  const lines=raw.normalize('NFKC').replace(/\r/g,'\n').split('\n').map(l=>l.trim().replace(/[ \t]+/g,' ')).filter(Boolean);
  const txt=lines.join('\n').replace(/[ \t]/g,'').replace(/[:：]/g,':');
  const v={};
  const find=(key,re)=>{const x=txt.match(re)?.[1];if(x)v[key]=x;};
- find('number',/(?:证书编号|证件编号|证书号码|证书号|证件号码|执照编号|注册编号|注册号|证号|编号|证件号|公民身份号码|certificate(?:no\.?|number)|license(?:no\.?|number))[:#]?\n?([A-Za-z0-9][A-Za-z0-9\/_.\-]{3,49})/i);
+ find('number',/(?<!身份)(?:证书编号|证件编号|证书号码|证书号|证件号码|执照编号|注册编号|注册号|证号|编号|证件号|certificate(?:no\.?|number)|license(?:no\.?|number))[:#]?\n?([A-Za-z0-9][A-Za-z0-9\/_.\-]{3,49})/i);
+ const identity=txt.match(/(?:公民身份号码|身份证(?:件)?(?:号码|号|编号)?):?\n?([0-9Xx]{18})(?![0-9])/i)?.[1]?.toUpperCase()
+ if(identity&&validIdentity(identity))v.identityNumber=identity
+ if(v.number&&(/^\d{17}[\dXx]$/.test(v.number)||v.number===identity)){
+   if(validIdentity(v.number.toUpperCase()))v.identityNumber=v.number.toUpperCase()
+   delete v.number
+ }
+ v.examDate=dateOf(txt.match(/(?:考试日期|考试时间|考试日|考核日期):?\n?([\d年月日.\/-]{8,14})/)?.[1])
+ find('total',/(?:总成绩|总分|合计分数):?(\d+(?:\.\d+)?)/)
+ find('rank',/(?:名次|位次|排名):?第?(\d+)/)
+ const subjects=[]
+ const names=new Set(['语文','数学','英语','物理','化学','生物','政治','地理','历史',...CERT_TEMPLATES.flatMap(t=>t.subjects||[])])
+ for(const m of txt.matchAll(/(?:^|[\n,，;；])(?:科目:?)?([\u4e00-\u9fff]{2,18}):?(\d+(?:\.\d+)?)分?/g)){
+   if(names.has(m[1])||m[0].includes('科目')&&!/总分|排名|日期|时间|编号|号码/.test(m[1]))subjects.push({name:m[1],score:m[2]})
+ }
+ if(subjects.length)v.subjects=subjects
  find('holder',/(?:持证人姓名|持证人|姓名|名字|学员姓名|学生)[:]?\n?([\u3400-\u9fff·]{2,14}?)(?=性别|出生|证件|编号|专业|身份证|发证|[，。,;]|$|\n)/);
  if(!v.holder)v.holder=lines.join('\n').match(/^(?:Name|Holder)\s*[:：]\s*([a-z .'-]{2,55})$/im)?.[1];
  find('issuer',/(?:发证机构|发证机关|发证单位|签发机关|签发单位|颁发单位|颁发机构|授予单位|批准机关|签发机构):?\n?([^\n:]{2,48}?)(?=发证|签发日期|有效|编号|$|\n)/);
@@ -78,7 +98,7 @@ export function extractFields(raw){
  find('name',/(?:证件名称|证书名称|资格名称|证书类型):?\n?([^\n:]{2,55}?)(?=姓名|编号|持证人|$|\n)/);
  if(!v.name)v.name=lines.find(s=>/^[^:：]{2,34}(?:证书|合格证|执照|驾驶证|资格证|毕业证|学位证|成绩报告单|合格证明)$/.test(s.replace(/ /g,'')))?.replace(/ /g,'');
  if(!v.name)v.name=CERT_TEMPLATES.filter(t=>!t.examOnly&&t.name.length>=5&&txt.includes(t.name.normalize('NFKC').replace(/ /g,''))).sort((a,b)=>b.name.length-a.name.length)[0]?.name;
- const issued=txt.match(/(?:发证日期|签发日期|颁发日期|批准日期|发证时间|授予日期|颁证日期|发证日|签发日|毕业日期|有效期自|dateofissue|issuedate|issued)[:为]?\n?([\d年月日.\/-]{8,14})/i);
+ const issued=txt.match(/(?:取证日期|取证时间|发证日期|签发日期|颁发日期|批准日期|发证时间|授予日期|颁证日期|发证日|签发日|毕业日期|有效期自|dateofissue|issuedate|issued)[:为]?\n?([\d年月日.\/-]{8,14})/i);
  const expires=txt.match(/(?:有效期至|有效期限至|有效至|有效期截止|到期日期|到期日|截止日期|validuntil|expirydate|expires):?\n?([\d年月日.\/-]{8,14})/i);
  const range=txt.match(/有效期(?:限)?[:自]?\n?((?:19|20)\d{2}[.年\/-]\d{1,2}[.月\/-]\d{1,2}日?)(?:至|到|—|~|-)+((?:19|20)\d{2}[.年\/-]\d{1,2}[.月\/-]\d{1,2}日?)/);
  v.issuedOn=dateOf(issued?.[1]||range?.[1]);
@@ -99,7 +119,8 @@ async function ocr(c,progress){
      logger:m=>{if(m.status==='recognizing text')progress('本机识别中 '+Math.round(m.progress*100)+'%')},
    });
    await worker.setParameters({tessedit_pageseg_mode:'6',user_defined_dpi:'300'});
-   return (await worker.recognize(c)).data.text;
+   const {text,confidence}= (await worker.recognize(c)).data
+   return {text,low:!(confidence>=80)};
  }finally{await worker?.terminate()}
 }
 async function read(a,progress){
@@ -113,7 +134,7 @@ async function read(a,progress){
  if(!pdf(a))throw Error('格式不支持');
  const doc=await loadPdf(a);
  try{
-   const results=[];
+   const results=[];let low=false;
    for(let i=1;i<=Math.min(3,doc.numPages);i++){
      progress('读取 PDF 第 '+i+' 页');
      const page=await doc.getPage(i);
@@ -124,11 +145,11 @@ async function read(a,progress){
        if(y!=null&&Math.abs(item.transform[5]-y)>3)text+='\n';
        text+=item.str+(item.hasEOL?'\n':' ');y=item.transform[5];
      }
-     if(text.trim().length<15||(!Object.keys(extractFields(text)).length&&i===1))text+='\n'+await ocr(await pageCanvas(page,1900),progress);
+     if(text.trim().length<15||(!Object.keys(extractFields(text)).length&&i===1)){const scan=await ocr(await pageCanvas(page,1900),progress);text+='\n'+scan.text;low||=scan.low}
      results.push(text);
      if(Object.keys(extractFields(text)).length>=2)break;
    }
-   return results.join('\n');
+   return {text:results.join('\n'),low};
  }finally{await doc.destroy()}
 }
 
@@ -156,12 +177,16 @@ export function bindPapers(root,resolve){
      result.replaceChildren();progress('正在本机读取…');
      let timer;
      try{
-       const raw=await Promise.race([read(file,progress),new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('识别超时')),90000))]);
+       const {text:raw,low}=await Promise.race([read(file,progress),new Promise((_,reject)=>timer=setTimeout(()=>reject(Error('识别超时')),90000))]);
        if(!box.isConnected)return;
-       const values=extractFields(raw),filled=state.fill(values);
-       progress(filled.length?'已填入'+filled.map(k=>fields[k]).join('、')+'，请核对后保存。':'未自动改动，请核对识别结果。');
-       const pairs=Object.entries(values).map(([k,v])=>h(fields[k])+' · '+h(v)).join('<br>');
-       result.innerHTML=`<details><summary>识别结果 · ${h(file.name)}（请核对）</summary><div>${pairs||'未找到明确字段，可从下方复制。'}</div><textarea aria-label="识别原文" rows="4" readonly>${h(raw.slice(0,8000))}</textarea></details>`;
+       const values=extractFields(raw),filled=low?[]:state.fill({...values});
+       progress(low?'识别置信度较低，未自动填写，请核对原文。':filled.length?'已填入'+filled.map(k=>fields[k]).join('、')+'，请核对后保存。':'未自动改动，请核对识别结果。');
+       const pairs=Object.entries(values).map(([k,v])=>h(fields[k])+' · '+h(k==='subjects'?v.map(x=>x.name+' '+x.score).join(' / '):v)).join('<br>');
+       result.innerHTML=`<details><summary>识别结果 · ${h(file.name)}（请核对）</summary><div>${pairs||'未找到明确字段，可从下方复制。'}</div><textarea aria-label="识别原文" rows="4" readonly>${h(raw)}</textarea><button type="button" class="btn btn--ghost">复制原文</button><button type="button" class="btn btn--ghost">复制字段</button></details>`;
+       result.querySelectorAll('button').forEach((b,i)=>b.onclick=async()=>{
+         const area=result.querySelector('textarea');area.value=i?JSON.stringify(values,null,2):raw
+         area.select();try{await navigator.clipboard.writeText(area.value)}catch{document.execCommand('copy')}
+       });
      }catch{progress('未能识别，可手动填写。附件仍会随证件保存。')}
      finally{clearTimeout(timer)}
    }

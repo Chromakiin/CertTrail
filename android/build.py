@@ -15,7 +15,7 @@ jdk = Path(env['JAVA_HOME']) / 'bin'
 key = Path(env['CT_KEYSTORE']).resolve()
 if not key.is_file() or not env.get('CT_SIGN_PASS'):
     raise SystemExit('Set CT_KEYSTORE and CT_SIGN_PASS for alias certtrail')
-out = root / 'dist/CertTrail-1.10.0.apk'
+out = root / 'dist/CertTrail-1.20.0.apk'
 out.parent.mkdir(exist_ok=True)
 
 with TemporaryDirectory(dir=out.parent) as tmp:
@@ -30,7 +30,7 @@ with TemporaryDirectory(dir=out.parent) as tmp:
     call(tools/'aapt2', 'link', '-o', 'base.apk', '-I', jar,
          '--manifest', android/'AndroidManifest.xml', 'res.zip')
     call(jdk/'javac', '-encoding', 'UTF-8', '--release', '8', '-classpath', jar,
-         '-d', classes, android/'src/MainActivity.java')
+         '-d', classes, android/'src/MainActivity.java', android/'src/TrailCalendar.java')
     call(jdk/'java', '-cp', tools/'lib/d8.jar', 'com.android.tools.r8.D8',
          '--min-api', '26', '--lib', jar, '--output', dex, *classes.rglob('*.class'))
     with ZipFile(Path(tmp)/'base.apk', 'a', ZIP_DEFLATED) as z:

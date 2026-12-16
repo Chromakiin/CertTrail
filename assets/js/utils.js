@@ -254,6 +254,7 @@ export function pickFile(accept = '') {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = accept;
+    input.addEventListener('cancel',()=>{input.remove();resolve(null)},{once:true});
     input.style.display = 'none';
     input.addEventListener('change', () => {
       resolve(input.files?.[0] || null);

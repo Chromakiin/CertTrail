@@ -7,14 +7,14 @@
  *
  * 版本号变化时会清理旧缓存，避免用户长期看到旧代码。
  */
-const VERSION = 'certtrail-v12';
+const VERSION = 'certtrail-v23';
 const SHELL = [
   './',
   './index.html',
   './manifest.webmanifest',
   './assets/styles/app.css',
-  './assets/js/app.js',
-  './assets/js/checks.js','./assets/js/bulk.js','./assets/js/views/flight.js','./assets/js/nationality.js','./assets/js/history.js','./assets/js/schools.js','./assets/js/papers.js',
+  './assets/js/app.js','./assets/js/reminders.js','./assets/js/grove.js','./assets/js/resume.js','./assets/js/records.js','./assets/js/tools.js','./assets/js/results.js','./assets/js/obligations.js',
+  './assets/js/checks.js','./assets/js/bulk.js','./assets/js/views/flight.js','./assets/js/nations.js','./assets/js/nationality.js','./assets/js/history.js','./assets/js/schools.js','./assets/js/papers.js',
   ...['tesseract.min.js','worker.min.js','tesseract-core-lstm.wasm.js','chi_sim.traineddata','eng.traineddata','pdf.min.js','pdf.worker.min.js'].map(x=>'./assets/offline/'+x),
   './assets/js/entry.js',
   './assets/js/ui.js',

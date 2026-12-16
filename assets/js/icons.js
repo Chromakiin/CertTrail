@@ -125,6 +125,8 @@ export const DOMAIN_ICONS = {
   medical: 'stethoscope',
   education: 'graduation',
   it: 'code',
+  workplace:'briefcase',
+  quality: 'shield',
   safety: 'shield',
   law: 'scale',
   academic: 'scroll',

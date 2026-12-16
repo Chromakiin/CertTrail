@@ -146,6 +146,7 @@ export function computeExpiry(cert) {
   }
 
   if (!base || !years) return '';
+  if(['air-student','air-fi'].includes(cert.templateId))return toISODate(new Date(base.getFullYear()+(cert.templateId==='air-fi'?3:2),base.getMonth()+1,0));
   return toISODate(addYears(base, years));
 }
 
@@ -362,7 +363,7 @@ export function makeExam(template, input = {}) {
   const tpl = template || {};
   const win = ['completed','passed','failed','cancelled'].includes(input.status)?null:nextExamWindow(tpl);
   return {
-    id: uid('exam'),score:input.score||'',
+    id: uid('exam'),languageLevel:input.languageLevel||'',gaokaoMode:input.gaokaoMode||'',gradProgram:input.gradProgram||'',studyMode:input.studyMode||'',subjects:input.subjects||[],province:input.province||'',rank:input.rank||'',scoreSource:input.scoreSource||'',attachments:input.attachments||[],score:input.score||'',
     templateId: tpl.id || null,
     domainId: input.domainId || tpl.domainId || 'other',
     name: input.name || tpl.examName || tpl.name || '未命名考试',
@@ -394,7 +395,7 @@ const dueWeight = (state) => STATE_META[state]?.order ?? 9;
 export function certificateEvents(cert, tpl) {
   const t = tpl || TEMPLATE_MAP[cert.templateId] || {};
   const events = [];
-  if (cert.archived) return events;
+  if (cert.archived||cert.pendingExam) return events;
   events.push(...maintenance(cert));
   for(const t of cert.todos||[])if(t.nationalReminder&&!t.done){
     const date=parseDate(t.dueOn);

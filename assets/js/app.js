@@ -1,3 +1,7 @@
+import {installDomains,TEMPLATE_MAP} from './seed.js'
+import {pickFile} from './utils.js'
+import {bindAlerts} from './reminders.js'
+import {bindScores} from './results.js'
 /**
  * 应用外壳：路由、渲染调度、全局交互。
  *
@@ -58,6 +62,7 @@ function parseHash() {
   const params = {};
   if (segs[1]) params.id = segs[1];
 
+  if(name!=='catalog')app.query.q='';
   if(name==='catalog'&&!new URLSearchParams(queryPart).has('domain')){
     Object.assign(app.query,{domain:'all',open:'',q:'',onlyEligible:'0'})
   }
@@ -90,11 +95,20 @@ export function openCert(id) {
 
 /* ── 侧栏 ───────────────────────────────────────────── */
 function personPicker(wizard=false){
+ if(store.demo)return '';
  const people=store.people();
  if(wizard&&people.length<2)return '';
- return `<div class="person-picker">${ic('user',{size:16})}<select aria-label="切换个人档案" data-person-switch>
- ${people.map(p=>`<option value="${h(p.id)}" ${p.id===store.person?'selected':''}>${h(p.name)}</option>`).join('')}
- </select>${wizard?'':'<button type="button" title="新建个人档案" aria-label="新建个人档案" data-new-person>＋</button>'}</div>`
+ const current=people.find(p=>p.id===store.person)
+ const label=current?.name||'我的档案'
+ return `<details class="person-picker">
+ <summary aria-label="切换或管理档案 · ${h(label)}"><i>${h(Array.from(label)[0])}</i><strong>${h(label)}${current?.version?' · '+h(current.version):''}</strong></summary>
+ <div class="identity-select"><select title="${h([current?.name,current?.version].filter(Boolean).join(' · '))}" aria-label="切换个人档案"  data-person-switch>
+ ${people.map(p=>`<option value="${h(p.id)}" ${p.id===store.person?'selected':''}>${h(p.name)}${p.version?" · "+h(p.version):""}</option>`).join('')}
+ </select>${wizard?'':`<button type="button" data-rename-person title="重命名档案" aria-label="重命名档案">${ic('edit',{size:16})}</button><button type="button" class="person-remove" title="删除当前档案" aria-label="删除当前档案" data-ct="delete-person">${ic('trash',{size:16})}</button>`}</div>
+ ${wizard?'':`<div class="identity-actions">
+ <button type="button" aria-label="新建个人档案" data-new-person>${ic('plus',{size:14})}新建</button>
+ <button type="button" title="复制当前已保存档案" data-ct="fork">${ic('copy',{size:14})}复制</button>
+ </div>`}</details>`
 }
 async function changePerson(id,name=''){
  if(document.body.inert)return;
@@ -154,7 +168,7 @@ function sidebarHTML(state, summary) {
 function topbarHTML(state, summary, title, sub) {
   const theme = state.settings.theme || 'light';
   return `
-    <button class="icon-btn" data-act="nav-toggle" aria-label="打开菜单">
+    <button class="icon-btn" data-act="nav-toggle" aria-label="切换侧栏">
       ${ic('menu', { size: 18 })}
     </button>
     <div class="topbar__title">${h(title)}</div>
@@ -162,7 +176,7 @@ function topbarHTML(state, summary, title, sub) {
     <div class="topbar__spacer"></div>
     <div class="searchbox">
       ${ic('search', { size: 14 })}
-      <input type="search" placeholder="搜索证件、考试…" value="${h(app.query.q || '')}"
+      <input type="search" placeholder="搜证件、目录、考试…" value=""
         data-act="search" aria-label="搜索" autocomplete="off">
     </div>
     ${summary.buckets.critical + summary.overdue > 0 ? `
@@ -190,6 +204,7 @@ function titleFor(route) {
 function render() {
   if(!accepted)return;
   const state = store.state;
+  installDomains(state.profile);
   const route = app.route;
 
   // 未完成引导 → 全屏向导
@@ -219,7 +234,7 @@ function render() {
   const shell = document.getElementById('shell');
   if (!shell) {
     app.root.innerHTML = `
-      <div class="shell" id="shell">
+      <div class="shell ${localStorage.getItem('ct.nav')==='closed'?'nav-collapsed':''}" id="shell" >
         <aside class="sidebar" id="sidebar">${sidebarHTML(state, summary)}</aside>
         <div class="main">
           <header class="topbar" id="topbar">${topbarHTML(state, summary, title, sub)}</header>
@@ -231,6 +246,7 @@ function render() {
     document.getElementById('topbar').innerHTML = topbarHTML(state, summary, title, sub);
   }
 
+  if(store.demo)document.getElementById('topbar').innerHTML='<strong>示例模式 · 不保存</strong><button class="btn btn--primary" data-ct="exit">退出示例</button>'+document.getElementById('topbar').querySelector('[data-act=nav-toggle]').outerHTML;
   const viewEl = document.getElementById('view');
   const scrollTop = app.preserveScroll ? viewEl.scrollTop : 0;
   app.preserveScroll = true;
@@ -258,6 +274,27 @@ function bindGlobalEvents() {
     await changePerson(id)
   });
   document.addEventListener('click',e=>{
+    if(e.target.closest('[data-rename-person]')){
+      const current=store.people().find(p=>p.id===store.person)
+      return modal('<form data-rename-form><label class="field">档案名称<input class="input" name="label" maxlength="80" required></label><p class="field__hint">用于切换档案和命名备份文件，个人姓名保持不变。</p><button class="btn btn--primary">保存名称</button></form>',{
+        title:'重命名档案',size:'narrow',onMount(root,close){
+          const form=root.querySelector('form'),input=form.elements.label
+          input.value=current.name
+          input.select()
+          form.onsubmit=ev=>{
+            ev.preventDefault()
+            if(!input.value.trim())return toast('请填写档案名称')
+            if(!store.renamePerson(input.value))return toast('保存失败，请检查本地存储')
+            close()
+            for(const picker of document.querySelectorAll('.person-picker')){
+              const open=picker.open
+              picker.outerHTML=personPicker().replace('<details ',open?'<details open ':'<details ')
+            }
+            toast('已重命名档案')
+          }
+        }
+      })
+    }
     if(!e.target.closest('[data-new-person]'))return;
     modal('<form data-create-person><label class="field">姓名<input class="input" name="person" maxlength="80" required placeholder="填写姓名或称呼"></label><p class="field__hint">资料和附件分开保存。本机使用者均可切换，不设登录密码。</p><button class="btn btn--primary" type="submit">新建并切换</button></form>',{
       title:'新建个人档案',size:'narrow',onMount(root,close){
@@ -273,9 +310,13 @@ function bindGlobalEvents() {
   window.addEventListener('hashchange', handleRoute);
 
   document.addEventListener('click', async (e) => {
+    if(e.target.closest('.nav__item')||e.target.id==='shell') document.getElementById('shell')?.classList.remove('shell--nav-open');
     const navToggle = e.target.closest('[data-act="nav-toggle"]');
     if (navToggle) {
-      document.getElementById('shell')?.classList.toggle('shell--nav-open');
+      const desktop=matchMedia('(min-width:901px)').matches
+      const open=document.getElementById('shell').classList.toggle(desktop?'nav-collapsed':'shell--nav-open')
+      if(desktop)localStorage.setItem('ct.nav',open?'closed':'open')
+      navToggle.setAttribute('aria-expanded',String(desktop?!open:open));
       return;
     }
 
@@ -303,22 +344,65 @@ function bindGlobalEvents() {
     // 侧栏链接：交给浏览器默认行为（hash 导航）
   });
 
-  // 全局搜索
-  document.addEventListener('input', (e) => {
-    const input = e.target.closest('[data-act="search"]');
-    if (!input) return;
-    app.query.q = input.value;
-    if (app.route.name !== 'certs') {
-      navigate('/certs');
-    } else {
-      clearTimeout(app._searchTimer);
-      app._searchTimer = setTimeout(() => render(), 160);
-    }
-  });
+  let composing=false
+  const dismiss=()=>document.querySelector('#global-hits')?.remove()
+  function find(input){
+    const q=input.value.trim().toLowerCase()
+    dismiss()
+    if(!q||composing||!input.isConnected)return
+    const panel=document.createElement('div')
+    panel.id='global-hits'
+    const groups=[['我的证件',store.state.certificates],['考试追踪',store.state.exams],['证件目录',CERT_TEMPLATES]]
+    groups.forEach(([title,list],index)=>{
+      const hits=list.filter(x=>{
+        const t=TEMPLATE_MAP[x.templateId]||x
+        return [x.name,x.number,x.issuer,x.level,x.notes,x.gradProgram,x.studyMode,t.name,t.examName,t.shortName,...(t.aliases||[]),...(t.subjects||[]),...(x.subjects||[]).map(y=>y.name),DOMAIN_MAP[t.domainId]?.name].join(' ').toLowerCase().includes(q)
+      })
+      if(!hits.length)return
+      const section=document.createElement('details');section.open=true
+      section.innerHTML=`<summary>${title} · ${hits.length}</summary>`
+      for(const item of hits){
+        const b=document.createElement('button');b.type='button'
+        b.textContent=item.name+(index===1&&item.targetDate?' · '+item.targetDate:'')
+        b.onclick=()=>{
+          dismiss();input.value=''
+          Object.assign(app.query,{q:'',domain:'all',onlyEligible:'0',showDone:'1'})
+          if(index===0)navigate('/certs/'+item.id)
+          if(index===2)navigate('/catalog?q='+encodeURIComponent(item.name))
+          if(index===1){
+            navigate('/exams')
+            setTimeout(()=>{
+              const card=[...document.querySelectorAll('[data-exam]')].find(el=>el.dataset.exam===item.id)
+              const fold=card?.closest('details');if(fold)fold.open=true
+              card?.scrollIntoView({block:'center'});card?.animate([{outline:'3px solid var(--accent)'},{outline:'0px solid transparent'}],1800)
+            },100)
+          }
+        }
+        section.append(b)
+      }
+      panel.append(section)
+    })
+    if(!panel.childElementCount)panel.textContent='没有找到相关记录'
+    const rect=input.getBoundingClientRect()
+    panel.style.top=(rect.bottom+6)+'px';panel.style.right=Math.max(10,innerWidth-rect.right)+'px'
+    document.body.append(panel)
+  }
+  const isSearch=el=>el.matches?.('[data-act="search"]')
+  document.addEventListener('compositionstart',e=>{if(isSearch(e.target)){composing=true;dismiss()}})
+  document.addEventListener('compositionend',e=>{if(isSearch(e.target)){composing=false;find(e.target)}})
+  document.addEventListener('input',e=>{if(isSearch(e.target)&&!e.isComposing&&!composing)find(e.target)})
+  document.addEventListener('focusin',e=>{if(isSearch(e.target))requestAnimationFrame(()=>{if(e.target===document.activeElement)find(e.target)})})
+  document.addEventListener('pointerdown',e=>{if(!e.target.closest('#global-hits,.searchbox'))dismiss()})
+  window.addEventListener('hashchange',dismiss)
+  document.addEventListener('keydown',e=>{
+    if(composing||e.isComposing||e.keyCode===229)return
+    if(e.key==='Escape'){dismiss();if(isSearch(e.target))e.target.blur()}
+    if(e.key==='Enter'&&isSearch(e.target))document.querySelector('#global-hits button')?.click()
+  })
 
   // 快捷键
   document.addEventListener('keydown', (e) => {
-    if(!accepted)return;
+    if(!accepted||composing||e.isComposing||e.keyCode===229)return;
     const tag = (e.target.tagName || '').toLowerCase();
     const typing = tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable;
 
@@ -389,17 +473,22 @@ function requestConsent(){
  <h1 id="welcome-title">把证件和考试安排在一起</h1>
  <p class="welcome-lead">整理证件原件，记录考试成绩和继续教育进度，查看换证、复核与报名提醒。</p>
  <div class="welcome-notes">
- <article>${ic('file',{size:19})}<div><h2>资料保存在本机</h2><p>档案、成绩、照片和 PDF 保存在当前设备的应用数据中，不会自动同步到云端。更换电脑前，请在设置中导出备份。</p></div></article>
+ <article>${ic('file',{size:19})}<div><h2>资料保存在本机</h2><p>档案、成绩、照片和 PDF 保存在当前设备的应用数据中，不会自动同步到云端。更换设备前，请在设置中导出备份。可选的日历同步会写入名称和日期，账号日历可能同步至云端。</p></div></article>
  <article>${ic('shield',{size:19})}<div><h2>识别在本地完成</h2><p>可关闭自动识别。识别照片和 PDF 时，证件内容不会上传到识别服务器。请对照原件核实识别结果和到期日期。</p></div></article>
- <article>${ic('lock',{size:19})}<div><h2>请保护你的设备和备份</h2><p>本地资料和导出的 JSON 备份<strong>未做应用层加密</strong>。能使用当前系统账户的人可能查看资料。请设置锁屏，妥善保管含附件的备份。</p></div></article>
+ <article>${ic('lock',{size:19})}<div><h2>请保护你的设备和备份</h2><p>本地资料和普通 JSON 备份<strong>未做应用层加密</strong>。能使用当前系统账户的人可能查看资料。请设置锁屏，妥善保管含附件的备份。</p></div></article>
  </div>
  <label class="welcome-agree"><input type="checkbox" id="agree-local">我已阅读上述说明，同意在本机保存和处理我录入的资料。</label>
  <div class="welcome-actions"><button type="button" class="btn btn--ghost" id="decline">不同意并退出</button>
  <button type="button" class="btn btn--primary" id="continue" disabled>同意并进入 ${ic('arrowRight',{size:15})}</button></div>
- <p class="welcome-foot">仅在本机记住本次选择。清空全部档案后将重新确认。</p></section></main>`;
+ <button class="btn btn--secondary" id="restore-first" disabled>同意并直接导入备份</button><p class="welcome-foot">仅在本机记住本次选择。清空全部档案后将重新确认。</p></section></main>`;
  return new Promise(resolve=>{
    const check=root.querySelector('#agree-local'),go=root.querySelector('#continue');
-   check.onchange=()=>{go.disabled=!check.checked};
+   const restore=root.querySelector('#restore-first')
+   check.onchange=()=>{restore.disabled=go.disabled=!check.checked};
+   restore.onclick=async()=>{
+     const file=await pickFile(window.CertTrailAndroid?'':'application/json,.json,.txt')
+     if(file&&check.checked){window.ctImportFirst=file;go.click()}
+   }
    go.onclick=()=>{
      if(!check.checked)return;
      go.disabled=true;accepted=true;
@@ -441,9 +530,11 @@ async function boot() {
     render();
   });
 
+  bindAlerts(store);bindScores();bindTools(store);
   bindGlobalEvents();
   handleRoute();
 
+  if(window.ctImportFirst){window.ctImportFirst=null;window.ctRestoreFirst()}
   // 注册 Service Worker（仅在 http/https 下有效，file:// 打开时跳过）
   // 桌面版（exe 内置虚拟主机）跳过：内容随 exe 一起升级，再叠一层 SW 缓存
   // 只会让用户升级后仍看到旧代码。桌面壳会在页面脚本执行前注入
@@ -463,6 +554,7 @@ document.addEventListener('DOMContentLoaded', boot);
 
 export { store, app, render, navigate as go };
 export { DOMAINS, DOMAIN_MAP, CERT_TEMPLATES };
+import {bindTools} from './tools.js';
 import {mountDateFields} from './entry.js';
 mountDateFields();
 

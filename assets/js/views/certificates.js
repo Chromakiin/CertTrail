@@ -1,3 +1,5 @@
+import {treeScreen,bindGrove} from '../grove.js'
+import {stage} from '../records.js'
 import {openBulk} from '../bulk.js';
 /**
  * 我的证件：列表 / 筛选 / 排序 / 搜索。
@@ -22,7 +24,7 @@ function certCard(cert, ctx) {
   const stateTone = st === 'expired' || st === 'critical' ? 'danger'
     : st === 'warning' ? 'warn' : st === 'longterm' ? 'accent' : st === 'unknown' ? 'muted' : 'ok';
 
-  const dueEl = cert.validityType === 'long'
+  const dueEl = tpl.proofFor&&cert.parentDocumentId?'<span>登记期间有效</span>':cert.validityType === 'long'||cert.renewalLadder?.[cert.renewalStage]?.years===0
     ? `<span>${cert.issuedOn?'发证 '+h(fmtDate(cert.issuedOn,'medium')):'发证日期未填'}</span>`
     : d === null
       ? `<div class="due due--muted"><span class="due__num" style="font-size:var(--fs-md)">待补充</span></div>`
@@ -37,8 +39,8 @@ function certCard(cert, ctx) {
     style="--domain-color:${domain.color}" role="button" tabindex="0">
     <div class="cert-card__top">
       <div style="flex:1;min-width:0">
-        <div class="cert-card__name" title="${h(cert.name||tpl.name)}">${h(cert.name||tpl.name||'未命名证件')}</div>
-        <div class="cert-card__issuer${tpl.mobility?' passport-score':''}">${h(tpl.mobility||cert.issuer||domain.name)}</div>
+        <div class="cert-card__name" title="${h(cert.name||tpl.name)}">${h(cert.name||tpl.name||'未命名证件')}</div>${stage(cert)?`<span class="badge badge--outline">${h(stage(cert))}</span>`:''}${cert.pendingExam?'<span class="badge badge--warn">成绩生成 · 待核对</span>':''}
+        <div class="cert-card__issuer${tpl.mobility?' passport-score':''}">${h(tpl.mobility||cert.employer||cert.issuer||domain.name)}</div>
       </div>
       ${ce.required ? progressRing(Math.min(1, ce.ratio), { size: 42, thickness: 4 }) : ''}
     </div>
@@ -52,7 +54,7 @@ function certCard(cert, ctx) {
 
     ${ceMini}
     <div class="cert-card__foot">
-      <span class="badge badge--${stateTone}">${h(STATE_META[st]?.label || '—')}</span>
+      <span class="badge badge--${stateTone}">${tpl.proofFor&&cert.parentDocumentId?'登记有效':h(STATE_META[st]?.label || '—')}</span>
       ${cert.level ? `<span class="text-xs">${h(cert.level)}</span>` : ''}
       <span class="spacer"></span>
       <button class="btn btn--ghost btn--sm cert-card__edit" data-act="edit-cert" data-cert-id="${h(cert.id)}"
@@ -62,11 +64,22 @@ function certCard(cert, ctx) {
 }
 
 /* ── 主视图 ── */
-function documentCards(list,ctx){
+function displayCards(list,ctx){
+ const visible=new Set(list.map(c=>c.id))
+ const attached=list.filter(c=>TEMPLATE_MAP[c.templateId]?.proofFor&&visible.has(c.parentDocumentId))
+ const links=new Map()
+ for(const c of attached){
+   if(!links.has(c.parentDocumentId))links.set(c.parentDocumentId,[])
+   links.get(c.parentDocumentId).push(c)
+ }
+ return documentCards(list.filter(c=>!attached.includes(c)),ctx,links)
+}
+function documentCards(list,ctx,attached){
  const parents=new Set(list.filter(c=>TEMPLATE_MAP[c.templateId]?.isPassport).map(c=>c.id));
  const links=new Map(),cards=[];
  for(const c of list){
-   if(!TEMPLATE_MAP[c.templateId]?.isVisa){cards.push(certCard(c,ctx));continue}
+   if(!TEMPLATE_MAP[c.templateId]?.isVisa){const proofs=attached.get(c.id)
+     cards.push(proofs?`<div class="tree-node">${certCard(c,ctx)}<details class="visa-block"><summary>成绩附件 · ${proofs.length}</summary>${proofs.map(x=>certCard(x,ctx)).join('')}</details></div>`:certCard(c,ctx));continue}
    const id=parents.has(c.parentDocumentId)?c.parentDocumentId:'';
    if(!links.has(id))links.set(id,[]);
    links.get(id).push(c)
@@ -82,9 +95,12 @@ export function render(ctx) {
   const q = (app.query.q || '').trim().toLowerCase();
   const domainFilter = app.query.domain || 'all';
   const statusFilter = app.query.status || 'all';
+  const layoutValue=app.query.layout||globalThis.localStorage?.getItem('ct.certLayout')
+  const view=['list','tree'].includes(layoutValue)?layoutValue:'grid'
   const sortMode = app.query.sort || 'urgency';
 
   let list = state.certificates.filter((c) => !c.archived);
+  if(view==='tree')return treeScreen(sortCertificates(list,sortMode),state,sortMode)
 
   /* 领域筛选 */
   if (domainFilter !== 'all') {
@@ -184,7 +200,7 @@ export function render(ctx) {
       </div>
       <div class="page-head__actions">
         <button class="btn btn--secondary" data-manage>批量管理</button>
-        <button class="btn btn--secondary" data-act="export">${ic('download', { size: 15 })}导出备份</button>
+        <button class="btn btn--secondary" data-ct="backup">${ic('download', { size: 15 })}导出备份</button>
         <button class="btn btn--primary" data-act="new-cert">${ic('plus', { size: 15 })}新增证件</button>
       </div>
     </div>
@@ -197,6 +213,7 @@ export function render(ctx) {
     <div class="hstack wrap" style="margin-bottom:var(--sp-5)">
       <div class="hstack wrap" style="gap:var(--sp-2)">${statusChips}</div>
       <div class="spacer"></div>
+      <div class="segmented" role="group" aria-label="显示方式">${[['tree','树状图'],['list','条目'],['grid','方块']].map(([k,v])=>`<button data-layout="${k}" aria-pressed="${view===k}">${v}</button>`).join('')}</div>
       <div class="segmented" role="group" aria-label="排序方式">
         <button data-sort="urgency" aria-pressed="${sortMode === 'urgency'}">按紧急度</button>
         <button data-sort="issued" aria-pressed="${sortMode === 'issued'}">按发证日期</button>
@@ -205,7 +222,7 @@ export function render(ctx) {
     </div>
 
     ${list.length
-      ? `<div class="cert-grid">${documentCards(list,ctx)}</div>`
+      ? `<div class="cert-grid ${view==='grid'?'':'cert-lines'}">${displayCards(list,ctx)}</div>`
       : emptyState({
           art: q ? 'search' : 'award',
           title: q ? '没有匹配的证件' : domainFilter !== 'all' ? '这个领域还没有证件' : '没有符合条件的证件',
@@ -228,6 +245,7 @@ export function render(ctx) {
 
 /* ── 交互 ── */
 export function mount({ root, app, navigate, render: rerender }) {
+  if(root.querySelector('.grove'))bindGrove(root,sortCertificates(store.state.certificates.filter(x=>!x.archived),app.query.sort||'urgency'),store.state,renderCertEditor)
   root.querySelector('[data-manage]')?.addEventListener('click',()=>openBulk(store,'certificates',[...root.querySelectorAll('.cert-card[data-cert]')].map(x=>x.dataset.cert)));
   root.addEventListener('click', async (e) => {
     const editBtn = e.target.closest('[data-act="edit-cert"]');
@@ -259,6 +277,8 @@ export function mount({ root, app, navigate, render: rerender }) {
       return;
     }
 
+    const layout=e.target.closest('[data-layout]')
+    if(layout){app.query.layout=layout.dataset.layout;localStorage.setItem('ct.certLayout',layout.dataset.layout);rerender();return}
     const sortBtn = e.target.closest('[data-sort]');
     if (sortBtn) {
       app.query.sort = sortBtn.getAttribute('data-sort');
@@ -268,7 +288,7 @@ export function mount({ root, app, navigate, render: rerender }) {
 
     const act = e.target.closest('[data-act]')?.getAttribute('data-act');
     if (act === 'new-cert') return; // 统一交给应用外壳
-    if (act === 'export') { store.downloadBackup(); toast('已导出备份文件'); return; }
+
     if (act === 'reset-filters') {
       app.query = { ...app.query, q: '', domain: 'all', status: 'all', sort: 'urgency' };
       rerender();

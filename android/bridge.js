@@ -32,6 +32,3 @@ document.addEventListener('visibilitychange', async () => {
     if (store.ready && store._saveTimer) await store.flush()
   }
 })
-const mobile = document.createElement('style')
-mobile.textContent = '@media(max-width:520px){.wizard__steps{gap:6px}.wstep:not(.wstep--active) span:last-child{display:none}.wstep--active{white-space:nowrap}.wstep__line{width:clamp(5px,3vw,18px)}}'
-document.head.append(mobile)

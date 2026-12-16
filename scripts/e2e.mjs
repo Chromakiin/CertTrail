@@ -242,7 +242,7 @@ async function main() {
     });
 
     await cdp.send('Page.enable');
-    if(argv.includes('--mobile')) await cdp.send('Emulation.setDeviceMetricsOverride',{width:412,height:892,deviceScaleFactor:1.25,mobile:true});
+    if(argv.includes('--mobile')) await cdp.send('Emulation.setDeviceMetricsOverride',{width:375,height:812,deviceScaleFactor:1.25,mobile:true});
     await cdp.send('Runtime.enable');
     await cdp.send('Log.enable');
     await fs.mkdir(SHOTS, { recursive: true });
@@ -272,6 +272,9 @@ async function main() {
      q('[title="下月"]').click();if(title()===start)return '下月';
      q('[title="上月"]').click();if(title()!==start)return '上月';
      const parts=all('.date-parts input');
+     parts[0].focus();window.dispatchEvent(new Event('resize'));document.dispatchEvent(new Event('scroll'))
+     if(!parts[0].isConnected||document.activeElement!==parts[0])return '日期键盘失焦'
+
      for(const [k,value] of ['19999','09','10'].entries()){
        parts[k].value=value;parts[k].dispatchEvent(new Event('input',{bubbles:true}));
        if(k<2&&document.activeElement!==parts[k+1])return '未切换';
@@ -291,20 +294,152 @@ async function main() {
         const check=(v,msg)=>{if(!v)throw Error(msg);ok(msg)};
         const wait=async s=>cdp.waitFor('document.querySelector('+JSON.stringify(s)+')',{label:s});
         const shot=async name=>{await sleep(310);await cdp.screenshot(path.join(SHOTS,name+'.png'))};
-        await run(`click('[data-act=next]');for(const id of ['language','identity','finance'])click('[data-domain='+id+']');click('[data-act=next]');for(const id of ['language','identity','finance'])q('[data-key='+id+']').open=true;for(const id of ['cet6','visa','acc-junior'])q('[data-ids*="'+id+'"]:not(.tpl-group)').open=true`);
+        check(await run(`return !q('[data-history=edu] [data-rank]')&&!q('[data-wf=field] option[value=civil]')&&all('[data-wf=unitType] option').length===16`),'学历不显示名次、工作独立单位性质')
+        await run(`set('[data-wf=unitType]','事业单位');set('[data-wf=field]','audit')`)
+        await run(`click('[data-act=next]');if(${argv.includes('--v25')}){set('[data-field-name]','文物保护');click('[data-add-field]')};for(const id of ['language','identity','finance'])click('[data-domain='+id+']');click('[data-act=next]');for(const id of ['language','identity','finance'])q('[data-key='+id+']').open=true;for(const id of ['cet6','visa','acc-junior'])q('[data-ids*="'+id+'"]:not(.tpl-group)').open=true`);
         await wait('button[data-tpl=visa]');
+        if(argv.includes('--v27')){
+         await run(`q('[data-key=language-other]').open=true;q('[data-key=identity-migration]').open=true`)
+         await wait('button[data-tpl=lang-th]');await wait('button[data-tpl=citizen-gd]')
+         check(await run(`return !!q('button[data-tpl=passport-va]')&&!!q('button[data-tpl=citizen-my]')&&all('button[data-tpl^=citizen-]').length===195`),'国籍和护照分区完整')
+         await run(`click('button[data-tpl=lang-th]')`);await wait('[data-direction=lang-th]')
+         check(await run(`click('[data-direction=lang-th] [data-choice=Advanced]');return all('[data-direction=lang-th] [data-choice]').length===5&&q('[data-choice=Advanced]').getAttribute('aria-pressed')==='true'`),'泰语等级选择')
+         await run(`click('button[data-tpl=lang-th]')`)
+        }
         await run(`click('button[data-tpl=cet6]');set('[data-result=cet6] [name=examScore]','586');click('button[data-tpl=acc-junior]');click('[data-key=identity-passports] .identity-branch summary');click('button[data-tpl=visa]');set('[data-act=set-issued][data-tpl=visa]','2024-01-31');click('[data-direction=visa] [data-choice=旅游]');q('[data-visa=visa]').scrollIntoView({block:'center'})`);
+        check(await run(`const box=q('[data-result=acc-junior]');set('[data-act=set-number][data-tpl=acc-junior]','AC-005');all('[data-result=acc-junior] [data-sub=score]').forEach((x,i)=>{x.value=String(30+i);x.dispatchEvent(new Event('input',{bubbles:true}))});return box.querySelector('[name=examScore]').value==='61'&&q('[data-act=set-number][data-tpl=acc-junior]').value==='AC-005'`),'引导分科合计只写考试总分')
         check(await run(`return q('[name=expiresOn]').value==='2024-04-30'`),'旅游签期限与月末日期');
+        if(argv.includes('--visa-link')){
+          await run(`click('button[data-tpl=ielts]');set('[data-result=ielts] [name=examScore]','7.5');set('[name=languageEvidence]','new:ielts')`)
+        }
         await shot('35-visa');
         await run(`set('[name=expiresOn]','2025-01-01');click('[data-direction=visa] [data-choice=商务]');click('[data-act=next]');click('[data-act=finish]')`);
         await wait('#shell');await sleep(450);
+        if(argv.includes('--visa-link')){
+          check(await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));return s.certificates.find(x=>x.templateId==='visa').languageEvidence===s.certificates.find(x=>x.templateId==='ielts').id`),'导入时绑定语言材料')
+          await run("location.hash='#/exams'");await wait('[data-act=visa-from-language][data-path="0"]')
+          await run(`click('[data-act=visa-from-language][data-path="0"]')`);await wait('#cert-form')
+          check(await run(`return q('[name=languageEvidence]').value&&q('[name=level]').value.includes('澳大利亚学生签证')&&q('[name=_template]').value==='visa'`),'已完成考试可预填签证和语言成绩')
+          await run(`set('[name=issuedOn]','2026-05-06');click('[data-save]')`);await sleep(550)
+          check(await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));return s.certificates.filter(x=>x.templateId==='visa'&&x.languageEvidence===s.certificates.find(y=>y.templateId==='ielts').id).length===2`),'一份成绩可关联多个签证')
+          await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));location.hash='#/certs/'+s.certificates.find(y=>y.templateId==='ielts').id`);await wait('.visa-routes')
+          check(await run(`return all('.visa-routes a').length===2`),'成绩详情可反查签证')
+          return
+        }
+        if(argv.includes('--grove')){
+          await run("location.hash='#/certs'");await wait('[data-layout=tree]')
+          await run("click('[data-layout=tree]')");await wait('.grove-point')
+          await shot('grove-real')
+          check(await run("return q('#view').scrollHeight<=q('#view').clientHeight+2&&q('.grove-window').scrollHeight<=q('.grove-window').clientHeight+2"),'整张树图无纵向滚动')
+          await cdp.eval(`(async()=>{
+          const {store}=await import('./assets/js/store.js')
+          store.apply(s=>{
+           s.profile.domains=['finance','language','workplace','food','academic']
+           s.certificates=[]
+          })
+          for(const id of ['acc-junior','acc-intermediate','acc-senior','cpa','tax-agent','econ-junior','econ-intermediate','econ-high','cet4','cet6','ielts','toefl','junior-diploma','bachelor-degree','master-degree','doctor-degree'].reverse())store.addCertificate({issuedOn:'2025-03-01'},id)
+          location.hash='#/profile'})()`)
+          await wait('[data-resume]');await run("location.hash='#/certs'");await wait('.grove-seed')
+          await run(`const j=q('[data-jump]');set('[data-jump]',[...j.options].find(o=>o.textContent.includes('财会')).value)`);await sleep(220)
+          await sleep(2300);await shot('grove-full')
+          await run(`const v=q('.grove-window');window.beforePinch=q('.grove-track').offsetWidth;const fire=(name,width)=>{const ev=new Event(name,{bubbles:true,cancelable:true});Object.defineProperty(ev,'touches',{value:width?[{clientX:60,clientY:300},{clientX:60+width,clientY:300}]:[]});v.dispatchEvent(ev)};fire('touchstart',110);fire('touchmove',160);fire('touchend',0)`);await sleep(190); check(await run(`const changed=q('.grove-track').offsetWidth>window.beforePinch;click('[data-zoom="0"]');return changed`),'模拟双指缩放');
+          check(await run(`const a=q('.grove-track').offsetWidth;click('[data-zoom="1"]');return q('.grove-track').offsetWidth>a&&all('.grove-seed').length===2`),'仅显示已关注及持有的领域，缩放和空领域种子有效')
+          await run(`const j=q('[data-jump]');set('[data-jump]',[...j.options].find(o=>o.textContent.includes('学历')).value)`)
+          await shot('grove-edu')
+          return
+        }
+        if(argv.includes('--resume')){
+          await run("location.hash='#/profile'");await wait('[data-resume]')
+          check(await run(`return !!(q('.cv-banner').compareDocumentPosition(q('[data-check-query]'))&4)&&!q('[data-check-section][open]')`),'简历位置及体检默认收起')
+          await run(`q('.person-picker').open=true;click('[data-rename-person]')`);await wait('[data-rename-form]')
+          await run(`set('[data-rename-form] input','求职备份');click('[data-rename-form] button')`);await sleep(350)
+          check(await run(`return q('.person-picker strong').textContent==='求职备份'`),'重命名当前档案')
+          await run(`q('.check-group').open=true;click('[data-filter-check]');click('[data-filter-check]')`);await sleep(160)
+          check(await run(`return q('.check-group').open&&!q('.check-fails[open]')`),'切换筛选保留展开状态')
+          await cdp.eval('location.reload()');await sleep(1300);await wait('[data-resume]')
+          check(await run(`return q('.check-group').open&&q('.person-picker strong').textContent==='求职备份'`),'返回档案保留展开和名称')
+          await run("click('[data-resume]')");await wait('.cv-form');await sleep(320)
+          check(await run(`return all('.cv-choice input:checked').length>0&&q('.cv-buttons').scrollWidth<=q('.cv-buttons').clientWidth+1`),'简历自动选择并适配手机')
+          await run(`window.cvFiles=[];HTMLAnchorElement.prototype.click=async function(){const bytes=new Uint8Array(await (await fetch(this.href)).arrayBuffer());window.cvFiles.push([this.download,bytes.length,bytes[0],bytes[1]])};set('.cv-form [name=name]','临时姓名');click('[data-cv=docx]');click('[data-cv=pdf]')`)
+          await sleep(800)
+          check(await run(`return cvFiles.length===2&&cvFiles.some(x=>x[2]===80&&x[3]===75)&&cvFiles.some(x=>x[2]===37&&x[3]===80)&&!localStorage.getItem('certtrail:state').includes('临时姓名')`),'Word、PDF 文件可读且临时输入不回存')
+          await run(`click('[data-preview-cv]')`);await wait('.cv-pages img')
+          const samplePDF=await cdp.eval(`(async()=>{const {pdfResume,resumeGroups,resumeDraft,wordResume}=await import('./assets/js/resume.js')
+const groups=resumeGroups({profile:{educations:[{school:'浙江大学',major:'食品科学与工程',level:'bachelor',startOn:'2016-09-01',graduateOn:'2020-06-30'},{school:'江南大学',major:'食品科学',level:'master',startOn:'2020-09-01',graduateOn:'2023-06-30'}],works:[{org:'杭州青禾食品有限公司',title:'质量管理专员',startOn:'2023-07-01'},{org:'无锡湖滨检测中心',title:'实验室助理',employment:'实习',startOn:'2022-06-01',endOn:'2022-09-01'}]},certificates:[{domainId:'food',name:'食品安全管理体系内审员培训证明（ISO 22000）',issuedOn:'2024-04-01'},{domainId:'language',name:'大学英语六级考试成绩报告单（CET-6）',issuedOn:'2019-06-01',examScore:'582'},{domainId:'workplace',name:'全国计算机等级考试（MS Office）',level:'二级',issuedOn:'2018-03-01'}]})
+groups[0].items[0].note='负责原料验收和生产现场巡检，跟进供应商整改。整理近一年的客诉记录，按批次追溯异常原因，推动生产线更新抽检标准。'
+groups[0].items[1].note='协助完成样品前处理、仪器校准记录和检测报告复核。'
+const sample={name:'林知夏',role:'食品质量管理专员',contact:'138 0000 0000　　lin.zhixia@example.com　　杭州',summary:'食品科学硕士，具有食品生产现场质量管理经验。熟悉供应商审核、原料检验及食品安全管理体系内审，能独立编写质量分析报告。',groups}
+Object.assign(sample,resumeDraft(groups));let data=pdfResume(sample),str=''
+let pageCount=0
+const longCV={...sample,groups:sample.groups.map(g=>({...g,items:[...g.items,...g.items,...g.items]}))}
+pdfResume(longCV,()=>pageCount++)
+if(pageCount<2)throw Error('长简历未自动分页')
+for(let i=0;i<data.length;i+=16384)str+=String.fromCharCode(...data.subarray(i,i+16384))
+return [btoa(str),btoa(String.fromCharCode(...wordResume(sample)))]})()`)
+          await fs.writeFile(path.join(SHOTS,'example-resume.pdf'),Buffer.from(samplePDF[0],'base64'));await fs.writeFile(path.join(SHOTS,'example-resume.docx'),Buffer.from(samplePDF[1],'base64'))
+          return
+        }
+        if(argv.includes('--v28')){
+          await run("location.hash='#/profile'");await wait('.profile-card__actions')
+          check(await run(`return all('.profile-card__actions').every(x=>x.scrollWidth<=x.clientWidth+1&&x.getBoundingClientRect().right<=innerWidth+1)`),'手机履历按钮无横向溢出')
+          await run("location.hash='#/certs'");await wait('[data-layout=tree]')
+          await run("click('[data-layout=tree]');click('[data-sort=name]')")
+          check(await run(`return q('[data-layout=tree]').getAttribute('aria-pressed')==='true'&&q('[data-sort=name]').getAttribute('aria-pressed')==='true'`),'树状图和排序独立')
+          await run("click('[data-layout=list]');click('#view [data-act=new-cert]')");await wait('[name=_domain]')
+          await run(`set('[name=_domain]','driving');click('[data-type=license-c1]');set('[name=issuedOn]','2025-03-01');set('[name=firstOn]','2019-03-01')`)
+          check(await run("return q('[name=renewalStage]').value==='1'&&q('[name=validityYears]').value==='10'"),'驾驶证自动十年')
+          check(await run("set('[name=firstOn]','2009-03-01');return q('[name=renewalStage]').value==='2'"),'驾驶证自动长期')
+          await run(`set('[name=_domain]','finance');click('[data-type=fund-qual]')`)
+          check(await run(`const opts=all('[data-paper-option]');opts[1].click();opts[2].click();return all('[data-sub=name]').map(o=>o.value).join('/')==='基金基础知识与法律法规/私募股权投资基金基础知识'`),'基金一三选科同步')
+          await run(`click('[data-type=sec-qual]')`)
+          check(await run(`all('[data-paper-option]')[3].click();return all('[data-sub=name]')[2].value==='发布证券研究报告业务'`),'证券专项科目全称')
+          return
+        }
+        if(argv.includes('--v27')){
+          await run("location.hash='#/exams'");await wait('[data-act=new-exam]')
+          await run("click('[data-act=new-exam]')");await wait('#exam-form')
+          check(await run(`set('#exam-form [name=templateId]','lang-tr');return all('#exam-form [data-grad=languageLevel] option').map(o=>o.textContent).join('/')==='待定/B2/C1'`),'土耳其语计划可选等级')
+          check(await run(`set('#exam-form [name=templateId]','iso-9001-exam');return !q('[data-grad=languageLevel]')&&all('#exam-form [data-paper-score]').length===3`),'切换体系审核员考试后重置科目')
+          return
+        }
+        if(argv.includes('--v25')){
+        check(await run(`return JSON.parse(localStorage.getItem('certtrail:state')).profile.customDomains[0].name==='文物保护'`),'自定义领域保存')
+        check(await run(`click('[data-act=nav-toggle]');const hidden=getComputedStyle(q('#sidebar')).display==='none';click('[data-act=nav-toggle]');return hidden&&getComputedStyle(q('#sidebar')).display!=='none'`),'桌面侧栏收起恢复')
+        check(await run(`const el=q('[data-act=search]');el.focus();el.dispatchEvent(new CompositionEvent('compositionstart',{bubbles:true}));set('[data-act=search]','kuai');return document.activeElement===el&&!q('#global-hits')`),'中文输入期间不跳转')
+        check(await run(`const x=q('[data-act=search]');x.value='会计';x.dispatchEvent(new CompositionEvent('compositionend',{bubbles:true}));return all('#global-hits summary').length===3&&document.activeElement===x`),'证件考试目录同时检索')
+        await shot('46-search')
+        await run(`location.hash='#/certs'`);await wait('[data-ct=backup]')
+        await run(`HTMLAnchorElement.prototype.click=async function(){window.testBackup=await (await fetch(this.href)).text()};click('[data-ct=backup]')`)
+        await wait('input[type=password]');await sleep(250)
+        await run(`all('input[type=password]').forEach(x=>x.value='test-only-0123');click('.modal__body button')`)
+        await cdp.waitFor('!!window.testBackup',{label:'加密导出'})
+        check(await run(`const b=JSON.parse(window.testBackup);return b.format==='certtrail-gcm-v1'&&!b.data&&!window.testBackup.includes('文物保护')`),'证件页导出不含个人明文')
+        await run(`click('#view [data-act=new-cert]')`);await wait('[name=_domain]');await sleep(240)
+        await run(`set('[name=_domain]','identity');click('[data-type=citizen-jp]');set('[name=issuedOn]','2020-06-05');set('[name=nationalityRule]','review');click('[data-save]')`);await sleep(600)
+        await run(`click('#view [data-act=new-cert]')`);await wait('[name=_domain]');await sleep(240)
+        await run(`set('[name=_domain]','identity');click('[data-type=birth-med]');set('[name=issuedOn]','2000-06-05');set('[name=birthPlace]','测试城市');set('[name=citizenshipId]',q('[name=citizenshipId] option:last-child').value);click('[data-save]')`);await sleep(600)
+        check(await run(`const a=JSON.parse(localStorage.getItem('certtrail:state')).certificates;const b=a.find(x=>x.templateId==='birth-med');if(!b)throw Error(document.body.innerText.slice(-140)+a.map(x=>x.name));return b.birthPlace==='测试城市'&&b.citizenshipId===a.find(x=>x.templateId==='citizen-jp').id`),'出生地与国籍关联')
+        await run(`location.hash='#/exams'`);await wait('[data-act=new-exam]');await run(`click('[data-act=new-exam]')`);await wait('[name=templateId]')
+        check(await run(`set('[name=templateId]','gaokao-record');return all('[data-paper-score]').length===6&&all('select[data-sub=name]').length===3`),'高考三门必考三门选考')
+        check(await run(`set('[data-grad=gaokaoMode]','3+3');return all('select[data-sub=name]')[0].innerText.includes('地理')`),'切换高考方案')
+        await run("click('.modal__close')");await sleep(300)
+        await run(`location.hash='#/settings'`);await wait('[data-ct=restore]')
+        await run(`const dt=new DataTransfer();dt.items.add(new File([window.testBackup],'encrypted.json',{type:'application/json'}));HTMLInputElement.prototype.click=function(){this.files=dt.files;this.dispatchEvent(new Event('change'))};click('[data-ct=restore]')`)
+        await wait('input[type=password]');await sleep(300)
+        check(await run(`return all('input[type=password]').length===1&&!q('[data-confirm]')`),'导入先询问口令')
+        await run(`q('input[type=password]').value='test-only-0123';click('.modal__body button')`)
+        await wait('[data-confirm]');await sleep(300)
+        check(await run(`return document.body.innerText.includes('导入备份并进入仪表盘')`),'解密后再提示导入')
+        return
+        }
         if(argv.includes('--mobile')){await sleep(4200);await shot('home')}
         check(await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));return s.certificates.find(c=>c.templateId==='visa').expiresOn==='2025-01-01'&&s.exams.some(e=>e.score==='586'&&e.status==='completed')`),'保留手改截止日与考试成绩');
+        check(await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));const c=s.certificates.find(x=>x.templateId==='acc-junior');return c.number==='AC-005'&&c.examScore==='61'&&s.profile.works[0].unitType==='事业单位'&&s.profile.works[0].field==='audit'`),'持久化编号、总分与单位性质')
         await run("location.hash='#/exams'");await wait('[data-act=quick-add][data-tpl=acc-intermediate]');
         await run("q('[data-act=quick-add]').scrollIntoView({block:'center'})");await shot('36-exams');
         await run("click('[data-act=quick-add][data-tpl=acc-intermediate]')");await sleep(350);
         check(await run(`const f=q('#exam-form').elements;return f.templateId.value==='acc-intermediate'&&f.linkedCertId.value&&f.targetDate.value`),'推荐预填考试、证件和日期');
-        await shot('37-plan');await run("click('[data-submit]')");await sleep(450);
+        await shot('37-plan');await run("q('[data-score-slot]').scrollIntoView({block:'center'})");await shot('44-papers');await run("click('[data-submit]')");await sleep(450);
         check(await run(`return q('.exam-board')&&q('.exam-grid').textContent.includes('586')&&!!q('[data-act=quick-add][data-tpl=ielts]')`),'在考、已完成和下一步同时显示');
         await run("click('[data-act=new-exam]')");await sleep(300);
         check(await run(`return !!q('#exam-form [name=templateId]').value&&!!q('#exam-form [name=linkedCertId]').value`),'新增考试计划默认关联推荐项');
@@ -314,20 +449,77 @@ async function main() {
         await run("click('[data-act=open-domain][data-domain=language]');click('[data-act=all-domains]')");
         check(await run("return all('[data-act=open-domain]').length===15"),'返回全部领域');
         await run("location.hash='#/profile'");await wait('.elig-row');
+        check(await run(`return q('[data-check-id=audit-jr]').dataset.checkState==='ok'&&!!q('[data-check-id=audit-mid]')`),'资格体检包含审计')
         check(await run("return q('.elig-row .badge').textContent==='符合'"),'资格体检优先符合');
+        check(await run(`set('[data-check-query]','审计');const found=all('[data-check-state]:not([hidden])');set('[data-check-query]','');return ['audit-jr','audit-mid','audit-high'].every(id=>found.some(x=>x.dataset.checkId===id))`),'按关键词查审计各级')
+
         await run("q('.elig-row').scrollIntoView({block:'center'})");await shot('38-checks');
+        check(await run("click('[data-filter-check=fail]');return all('[data-check-state]:not([hidden])').every(x=>x.dataset.checkState==='fail')"),'体检筛选')
         await run("location.hash='#/certs'");await wait('[data-manage]');
-        await run("click('#view [data-act=new-cert]')");await sleep(300);
-        await run(`set('[name=_domain]','language');click('[data-type=dele-b1]');set('[name=issuedOn]','2024-02-01');set('[name=examScore]','86');set('[name=examDate]','2023-12-05')`);
+        await run("click('#view [data-act=new-cert]')");await wait('[name=_domain]');await sleep(300);
+        await run(`set('[name=_domain]','language');click('[data-type=dele]');click('[data-choice=B1]');set('[name=issuedOn]','2024-02-01');set('[name=examScore]','86');set('[name=examDate]','2023-12-05')`);
         await shot('39-score');await run("click('[data-save]')");await sleep(600);
-        check(await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));return s.exams.some(e=>e.templateId==='dele-b1'&&e.targetDate==='2023-12-05'&&e.score==='86')`),'手动新增证件同步考试成绩');
-        await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));const c=s.certificates.find(c=>c.templateId==='dele-b1');click('[data-cert-id="'+c.id+'"]')`);await sleep(300);
+        check(await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));return s.exams.some(e=>e.templateId==='dele'&&e.targetDate==='2023-12-05'&&e.score==='86')`),'手动新增证件同步考试成绩');
+        await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));const c=s.certificates.find(c=>c.templateId==='dele');click('[data-cert-id="'+c.id+'"]')`);await sleep(300);
         check(await run(`return q('[name=examScore]').value==='86'`),'编辑证件回填历史成绩');
+        check(await run(`const d=q('[data-del]'),r=d.getBoundingClientRect();return r.bottom<=innerHeight&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-del]')===d`),'手机删除按钮可点击')
         await run(`set('[name=examScore]','91');click('[data-save]')`);await sleep(550);
-        check(await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));const a=s.exams.filter(e=>e.templateId==='dele-b1');return a.length===1&&a[0].score==='91'`),'重复编辑无重复考试');
+        check(await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));const a=s.exams.filter(e=>e.templateId==='dele');return a.length===1&&a[0].score==='91'`),'重复编辑无重复考试');
         await run("click('#view [data-act=new-cert]')");await sleep(280);
         await run(`set('[name=_domain]','identity');click('[data-type=visa]');click('[data-choice=留学]');set('[name=issuedOn]','2024-02-29')`);
         check(await run(`return q('[name=expiresOn]').value==='2025-02-28'`),'新增签证按用途与闰日计算');
+        await run("click('.modal__close')");await sleep(350)
+        await run("click('#view [data-act=new-cert]')");await sleep(300)
+        await run("set('[name=_domain]','identity');click('[data-type=party-ccp]');set('[name=issuedOn]','2024-06-01');click('[data-save]')");await sleep(700)
+        await run(`const s=JSON.parse(localStorage.getItem('certtrail:state'));location.hash='#/cert/'+s.certificates.find(x=>x.templateId==='party-ccp').id`)
+        await wait('[data-obligation]');await shot('40-party')
+        await run("q('[data-act=delete]').scrollIntoView({block:'center'})");await sleep(380)
+        check(await run("const d=q('[data-act=delete]'),r=d.getBoundingClientRect();return document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.closest('[data-act=delete]')===d"),'手机详情删除入口未遮挡')
+        await run("click('[data-act=delete]')");await wait('[data-confirm]');await run("click('.modal__close')");await sleep(300)
+        check(await run("return !!q('[name=feeNext]').value&&q('[name=interval]').value==='1'"),'默认党费提醒')
+        await run("q('[data-obligation] details').open=true;set('[data-obligation] [name=value]','15');q('[data-obligation]').requestSubmit()");await sleep(550)
+        check(await run(`return JSON.parse(localStorage.getItem('certtrail:state')).certificates.find(x=>x.templateId==='party-ccp').obligations.length===1`),'保存党费')
+        await run("location.hash='#/plan'");await wait('[data-kind=dues]')
+        check(await run("click('[data-kind=dues]');return q('.plan-row__title')?.textContent.includes('党费')"),'维护计划缴费筛选')
+        await run("location.hash='#/exams'");await wait('[data-act=new-exam]')
+        await run("click('[data-act=new-exam]')");await wait('#exam-form')
+        await sleep(300)
+        check(await run(`set('[name=templateId]','acc-junior');set('[name=targetDate]','2025-05-18');const a=all('[data-sub=score]');a.forEach((x,i)=>{x.value=70+i;x.dispatchEvent(new Event('input',{bubbles:true}))});return q('[name=score]').value==='141'`),'科目预填及合计')
+        await run(`set('[name=score]','150');set('[data-sub=score]','80');if(q('[name=score]').value!=='150')throw Error('手填被覆盖');click('[data-sum]');click('[data-submit]')`);await sleep(700)
+        check(await run(`const x=JSON.parse(localStorage.getItem('certtrail:state')).exams.find(x=>x.score==='151');return x.status==='passed'&&x.subjects.length===2`),'手改与自动通过')
+        check(await run(`return !!q('.paper-line.is-pass')&&!!q('.exam-link')&&!!q('.person-picker [data-ct=fork]')&&!!q('.person-picker [data-ct=delete-person]')`),'逐科展示、自动关联与档案快捷按钮')
+        check(await run(`return JSON.parse(localStorage.getItem('certtrail:state')).certificates.some(x=>x.examScore==='151'&&x.subjects.length===2)`),'通过科目转证件')
+        await run("location.hash='#/settings'");await wait('[data-ct=demo]')
+        await run("click('[data-interest=it]')");await sleep(490)
+        check(await run("return JSON.parse(localStorage.getItem('certtrail:state')).profile.interests.includes('it')"),'兴趣可单独设置')
+        await run("click('[data-ct=demo]')");await wait('[data-ct=exit]')
+        await run("click('[data-ct=exit]')");await sleep(1100)
+        check(await run(`return !q('[data-ct=exit]')&&JSON.parse(localStorage.getItem('certtrail:state')).certificates.some(x=>x.templateId==='party-ccp')`),'示例恢复')
+        await run("click('[data-act=nav-toggle]')");await shot('45-sidebar')
+        check(await run(`const p=q('details.person-picker');if(p.open)return false;p.querySelector('summary').click();if(!p.open)return false;p.querySelector('summary').click();return !p.open`),'档案操作默认隐藏并可重复收起')
+        await run("click('.person-picker summary');click('.person-picker [data-ct=fork]')");await sleep(320);await run("click('[data-confirm]')");await sleep(1300)
+        check(await run(`return !q('#wizard')&&q('[data-person-switch]').options.length===2&&q('[data-person-switch]').value!=='main'&&location.hash==='#/dashboard'`),'新版本保留档案和原档入口')
+        check(await run(`return q('[data-person-switch]').parentElement.querySelector('[data-ct=delete-person]')!==null`),'档案名称右侧快捷删除')
+        await run("if(!q('.person-picker').open)click('.person-picker summary');click('.person-picker [data-ct=delete-person]')");await sleep(320);await run("click('[data-cancel]')");await sleep(300)
+        check(await run(`return q('[data-person-switch]').options.length===2`),'取消确认保留档案')
+        await run("if(!q('.person-picker').open)click('.person-picker summary');click('.person-picker [data-ct=delete-person]')");await sleep(320);await run("click('[data-confirm]')");await sleep(1200)
+        check(await run(`return q('[data-person-switch]').value==='main'&&q('[data-person-switch]').options.length===1`),'删除后恢复原档')
+        await run("location.hash='#/settings'");await wait('[data-ct=restore]')
+        await run(`const data=JSON.parse(localStorage.getItem('certtrail:state'));data.onboarded=false;const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({data})],'sample.json',{type:'application/json'}));HTMLInputElement.prototype.click=function(){this.files=dt.files;this.dispatchEvent(new Event('change'))};click('[data-ct=restore]')`)
+        await wait('[data-confirm]');await sleep(350);await run("click('[data-confirm]')");await sleep(1600)
+        check(await run(`return !q('#wizard')&&q('[data-person-switch]').options.length===2&&location.hash==='#/dashboard'`),'还原直接进入仪表盘')
+        await run(`set('[data-person-switch]','main')`);await sleep(1100)
+        await run("location.hash='#/settings'");await wait('[data-act=wipe]')
+        await run("click('[data-act=wipe]')");await sleep(320);await run("click('[data-confirm]')");await sleep(1200)
+        check(await run(`return q('[data-person-switch]').value!=='main'&&q('[data-person-switch]').options.length===1&&!localStorage.getItem('certtrail:state')`),'删除默认档案不会复活')
+        await run("location.hash='#/settings'");await wait('[data-act=wipe]')
+        await run("click('[data-act=wipe]')");await sleep(320);await run("click('[data-confirm]')");await sleep(1200)
+        check(await run(`return !!q('#agree-local')&&!localStorage.getItem('certtrail:people-v1')`),'删除最后档案回到欢迎页')
+        await run(`const dt=new DataTransfer();dt.items.add(new File([JSON.stringify({data:{onboarded:false,profile:{name:'新手机'},certificates:[],exams:[]}})],'first.json',{type:'application/json'}));HTMLInputElement.prototype.click=function(){this.files=dt.files;this.dispatchEvent(new Event('change'))};q('#agree-local').checked=true;q('#agree-local').dispatchEvent(new Event('change'));click('#restore-first')`)
+        await wait('[data-confirm]');await sleep(350);await run("click('[data-confirm]')");await sleep(1800)
+        check(await run(`return !q('#wizard')&&q('[data-person-switch]').options.length===1&&q('[data-person-switch]').selectedOptions[0].textContent==='新手机'`),'首次直接导入不留空档案')
+
+
         return
       }
       if(argv.includes('--people')){

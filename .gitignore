@@ -1,4 +1,5 @@
 dist/
+.build/
 vendor/
 .e2e-shots/
 node_modules/

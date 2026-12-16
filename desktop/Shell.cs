@@ -60,6 +60,14 @@ namespace CertTrail
             Controls.Add(_webView);
 
             Load += OnLoad;
+            tray.Icon=Icon ?? SystemIcons.Information;
+            tray.Text="证迹 · 日期提醒";
+            tray.ContextMenuStrip=new ContextMenuStrip();
+            tray.ContextMenuStrip.Items.Add("打开证迹",null,(s,e)=>RestoreTray());
+            tray.ContextMenuStrip.Items.Add("退出并暂停提醒",null,(s,e)=>{tray.Visible=false;Close();});
+            tray.DoubleClick+=(s,e)=>RestoreTray();
+            tray.BalloonTipClicked+=(s,e)=>RestoreTray();
+            FormClosed+=(s,e)=>tray.Dispose();
             FormClosing += OnFormClosing;
         }
 
@@ -160,7 +168,30 @@ namespace CertTrail
             // script 之前运行；而 NavigationCompleted 是在页面 DOMContentLoaded
             // 之后才触发的，那时前端早就判断完"要不要注册 Service Worker"了。
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
-                "window.__CERTTRAIL_DESKTOP__=true;");
+                "window.__CERTTRAIL_DESKTOP__=true;window.__CT_TRAY__=true;");
+            core.DownloadStarting += (sender,args) => {
+                string filename=Path.GetFileName(args.ResultFilePath);
+                if(!filename.EndsWith(".docx",StringComparison.OrdinalIgnoreCase)&&!filename.EndsWith(".pdf",StringComparison.OrdinalIgnoreCase)&&!filename.EndsWith(".json",StringComparison.OrdinalIgnoreCase)&&!filename.EndsWith(".ics",StringComparison.OrdinalIgnoreCase)) return;
+                var deferral=args.GetDeferral();
+                BeginInvoke(new Action(delegate {
+                    try {
+                        using(var dialog=new SaveFileDialog {FileName=filename,DefaultExt=Path.GetExtension(filename).TrimStart('.'),Title="保存到电脑，再传至手机打开"}){
+                            args.Handled=true;
+                            if(dialog.ShowDialog(this)==DialogResult.OK)args.ResultFilePath=dialog.FileName;
+                            else args.Cancel=true;
+                        }
+                    } finally {deferral.Complete();}
+                }));
+            };
+            core.WebMessageReceived += (sender,args) => {
+                if (new Uri(args.Source).Host != Program.VirtualHost) return;
+                string msg;
+                try { msg = args.TryGetWebMessageAsString(); } catch { return; }
+                if(msg=="off"){ tray.Visible=false; return; }
+                if(msg!="due" && msg!="on") return;
+                tray.Visible=true;
+                if(msg=="due") tray.ShowBalloonTip(10000,"证迹 · 日期提醒","有证件到期或考试临近，请查看各档案的维护计划和考试追踪。",ToolTipIcon.Info);
+            };
 
             core.SetVirtualHostNameToFolderMapping(
                 Program.VirtualHost, assetsDir, CoreWebView2HostResourceAccessKind.Allow);
@@ -349,10 +380,13 @@ namespace CertTrail
             catch { }
         }
 
+        private readonly NotifyIcon tray=new NotifyIcon();
+        private void RestoreTray(){ Show(); WindowState=FormWindowState.Normal; Activate(); }
         private void OnFormClosing(object sender, FormClosingEventArgs e)
         {
             try
             {
+                if(tray.Visible && e.CloseReason==CloseReason.UserClosing){e.Cancel=true; Hide();return;}
                 var b = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
                 File.WriteAllText(ShellPaths.WindowStateFile(),
                     b.X + "," + b.Y + "," + b.Width + "," + b.Height);

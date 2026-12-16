@@ -3,13 +3,13 @@
 
 # 证迹 · CertTrail
 
-**证考完了，故事才刚开始。**
+**每拿下一张证，就点亮一颗星。**
 
-记得换证，攒够学时，想好下一张。一个住在你设备里的证件夹。
+从第一场考试到下一次换证，把成绩、证件和继续教育放在一起。准备跳槽时，勾选经历和证书，就能起草一份求职简历。
 
-[📱 下载 Android APK](https://github.com/Chromakiin/CertTrail/releases/download/v1.10.0/CertTrail-1.10.0.apk)　·　[🖥 下载 Windows EXE](https://github.com/Chromakiin/CertTrail/releases/download/v1.10.0/CertTrail-1.10.0.exe)　·　[发布说明与校验值](https://github.com/Chromakiin/CertTrail/releases/latest)
+**17 个领域　·　698 个目录条目　·　离线可用　·　无需注册**
 
-**15 个领域　·　271 个目录条目　·　无需注册　·　支持离线**
+[📱 安卓 APK](https://github.com/Chromakiin/CertTrail/releases/download/v1.20.0/CertTrail-1.20.0.apk)　·　[💻 Windows EXE](https://github.com/Chromakiin/CertTrail/releases/download/v1.20.0/CertTrail-1.20.0.exe)　·　[全部版本](https://github.com/Chromakiin/CertTrail/releases)
 
 </div>
 
@@ -20,7 +20,7 @@
 <p align="center">
 <img src="docs/home.png" width="31%" alt="仪表盘汇总证件有效状态">
 <img src="docs/36-exams.png" width="31%" alt="根据已有证件推荐下一步">
-<img src="docs/37-plan.png" width="31%" alt="预填中级会计考试计划">
+<img src="docs/star-map.png" width="31%" alt="证件星图中的会计与经济师进阶路线">
 </p>
 
 <p align="center"><sub>手机尺寸浏览器预览 · 使用虚构档案，日期仅供演示</sub></p>
@@ -33,6 +33,16 @@
 | 📎 照片和扫描件放哪？ | 随证保存图片与 PDF，离线识别辅助录入。请逐项核对识别结果。 |
 | 🧳 家人也想用？ | 新建档案再切换，分别管理。档案之间没有密码隔离。 |
 
+## 1.20.0 · 点亮你的证件星图
+
+- 左右滑动探索关注和持证领域。金色星光标记已取得的证件，暗星可点开查看下一步。手机支持双指缩放。
+- 个人档案先展示求职简历。勾选经历和证书，在本地生成可编辑的职业概述、核心能力和职责建议。请核实后再投递。
+- 在档案切换栏右侧点铅笔可修改档案名，个人姓名保持不变。
+- 资格体检所有栏目默认收起，按档案在本机记住展开状态。搜索与切换筛选均保持原来的选择。
+- 备份文件名包含档案名与本地时间，精确到秒。加密备份的文件名仍可见。
+
+[查看完整更新记录与资料来源](docs/RELEASE.md)
+
 ## 第一次打开
 
 1. **选一个版本。** Android 8.0 及以上，请保持系统 WebView 更新。Windows x64 需要 WebView2 Runtime。下载安装包请看 [Releases](https://github.com/Chromakiin/CertTrail/releases)。
@@ -40,7 +50,7 @@
 3. **给档案留个备份。** 在「设置 → 当前档案备份」导出。换设备时手动导入，多人档案请分别备份。
 
 > [!IMPORTANT]
-> Android 包没有申请联网权限。各端数据独立保存在本机，不自动同步。应用未提供额外的档案加密。卸载、清除应用数据或浏览器站点数据都可能丢失记录。请妥善保管含有个人信息和附件的备份，切勿发到公开 Issue。
+> Android 包没有申请联网权限。各端数据独立保存在本机，不自动同步。设备内档案没有额外加密。备份文件可选择口令加密，口令遗失无法找回。卸载、清除应用数据或浏览器站点数据都可能丢失记录。请妥善保管含有个人信息和附件的备份，切勿发到公开 Issue。
 
 提醒请在应用内查看，关键日期建议另设系统日历提醒。考试时间、资格条件和续期规则会变动，请以主管机构最新公告为准。
 

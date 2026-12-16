@@ -757,8 +757,8 @@ test('未知排序模式原样返回', () => {
 
 console.log('目录数据');
 
-test('恰好 15 个领域', () => {
-  eq(DOMAINS.length, 15);
+test('恰好 17 个领域', () => {
+  eq(DOMAINS.length, 17);
 });
 
 test('领域 id 唯一且都有名称与颜色', () => {
@@ -770,8 +770,8 @@ test('领域 id 唯一且都有名称与颜色', () => {
   }
 });
 
-test('证种数量符合预期（271 个）', () => {
-  eq(CERT_TEMPLATES.length, 271);
+test('证种数量符合预期（698 个）', () => {
+  eq(CERT_TEMPLATES.length, 698);
 });
 
 test('证种 id 唯一', () => {

@@ -28,7 +28,7 @@ import {
   latestGraduation, workYearsIn, workFieldName, educationName, paperStats,
   EDUCATION_MAP, WORK_FIELD_MAP, JOURNAL_MAP, journalShort, ENTRANCE_MAP,
 } from './profile.js';
-import { parseDate, today, fmtDate } from './utils.js';
+import { parseDate, today, fmtDate, addYears, diffDays, toISODate } from './utils.js';
 
 export const CHECK_STATE = {
   ok: { label: '符合', tone: 'ok', order: 0 },
@@ -247,6 +247,7 @@ function checkWork(req, profile, asOf) {  const tiers = req.workTiers || (req.wo
 
   const need = `${fieldText}满 ${needYears} 年${tier.level ? `（${educationName(tier.level)}档）` : ''}`;
 
+  if(!needYears)return null;
   if (!hasAnyWork) {
     return {
       key: 'work', label: '工作年限', state: 'unknown', need,
@@ -298,7 +299,192 @@ function rollup(checks) {
  *   note: string, summary: string
  * }}
  */
+
+function legal(profile,asOf){
+ if(!(asOf instanceof Date))asOf=parseDate(asOf)||today()
+ const list=(profile?.educations||[]).filter(e=>['bachelor','master','doctor'].includes(e.level)&&!['辅修','并行 / 双学位'].includes(e.role))
+ const grad=e=>e.diploma!==false&&parseDate(e.graduateOn)&&parseDate(e.graduateOn)<=asOf
+ const checks=[]
+ const add=(label,state,need,have)=>checks.push({key:'law',label,state,need,have,detail:''})
+ const bachelor=list.filter(e=>e.level==='bachelor')
+ const law=e=>/^(法学|法律|知识产权|监狱学|信用风险管理与法律防控|国际经贸规则|司法警察学|社区矫正|纪检监察|国际法|司法鉴定学|国家安全学)(类|专业)?$/.test(e.major?.trim())
+ const old=(profile?.educations||[]).some(e=>['associate','bachelor','master','doctor'].includes(e.level)&&parseDate(e.startOn)&&e.startOn<'2018-04-28')
+ const higher=list.find(e=>e.level!=='bachelor'&&grad(e)&&e.degree!==false&&/^(法律|法学|刑法学|民商法学|诉讼法学|宪法学|经济法学|国际法学)(硕士|博士|专业|[（(]法学[）)]|[（(]非法学[）)])?$/.test(e.major))
+ for(const e of bachelor.length?bachelor:list){
+ const text=[e.school,e.major,e.startOn,e.graduateOn].filter(Boolean).join(' · ')
+ if(!grad(e)){add('学历','unknown','取得本科及以上学历，特殊应届政策另核',text);continue}
+ if(old){add('老人老办法',law(e)||e.legalKnowledge?'ok':'warn','2018-04-28 前取得相应学籍；非法学须具备法律专业知识',text);continue}
+ if(!parseDate(e.startOn)){add('学籍','unknown','本科入学日期',text);continue}
+ if(e.level!=='bachelor'){add('本科经历','unknown','补充本科专业及学习形式',text);continue}
+ if(e.fullTime===false||e.degree===false){add('新人新办法','fail','全日制普通本科及学位',text);continue}
+ if(!e.major){add('专业','unknown','本科专业',text);continue}
+ if(law(e)){add('法学类本科','ok','全日制法学类本科及学位',text);continue}
+ if(higher){add('跨层次','ok','全日制非法学本科及学位，法律或法学硕士及以上学位',text+' · '+higher.major);continue}
+ const jobs=(profile.works||[]).filter(w=>w.field==='law'&&w.startOn&&!['实习','兼职'].includes(w.employment)&&(!w.endOn||w.endOn>=e.graduateOn)).map(w=>({...w,startOn:w.startOn<e.graduateOn?e.graduateOn:w.startOn}))
+ const years=workYearsIn({works:jobs},['law'],asOf)
+ add('法律工作',years>=3?'ok':!jobs.length?'unknown':'fail','全日制非法学本科及学位后法律工作满 3 年，或取得法律/法学硕士及以上学位',text+' · '+years.toFixed(1)+' 年')
+ }
+ if(!checks.length)add('学历','unknown','本科及以上学历、入学日期','未登记')
+ const best=checks.sort((a,b)=>['ok','warn','unknown','fail'].indexOf(a.state)-['ok','warn','unknown','fail'].indexOf(b.state))[0]
+ return {state:best.state,summary:best.label,checks:[best],variant:{label:best.label,state:best.state,checks:[best]},variants:checks.map(c=>({label:c.label,state:c.state,checks:[c]})),note:'一般地区学历路径初筛；普通高校性质、应届及放宽政策等按当年公告核实。'}
+}
+
+// Merge related periods before testing the threshold. A rounded display value
+// (e.g. 3.96 -> 4.0) must never qualify somebody early.
+function duration(jobs,until,since){
+ const spans=[]
+ for(const w of jobs){
+   let s=parseDate(w.startOn)
+   const end=w.endOn?parseDate(w.endOn):until
+   if(!s||!end)continue
+   if(since&&s<since)s=since
+   const stop=end>until?until:end
+   if(stop<s)continue
+   spans.push([s,new Date(stop.getFullYear(),stop.getMonth(),stop.getDate()+1)])
+ }
+ spans.sort((a,b)=>a[0]-b[0])
+ const merged=[]
+ for(const [s,e] of spans){
+   const last=merged.at(-1)
+   if(!last||last[1]<s)merged.push([s,e])
+   else if(e>last[1])last[1]=e
+ }
+ let years=0,days=0
+ for(const [s,e] of merged){
+   let n=e.getFullYear()-s.getFullYear()
+   if(addYears(s,n)>e)n--
+   years+=n;days+=diffDays(addYears(s,n),e)
+ }
+ return years+days/365.25
+}
+
+function routed(t,p,now){
+ const id=t.id,year=now.getFullYear(),end=new Date(year,11,31)
+ const audit=id.startsWith('audit-'),econ=id.startsWith('econ-'),social=id.startsWith('sw-')
+ const docs=(p.certificates||[]).filter(c=>!c.archived&&(!c.issuedOn||c.issuedOn<=toISODate(now)))
+ const jobs=(p.works||[]).filter(w=>w.employment!=='实习'&&(!w.startOn||w.startOn<=toISODate(now)))
+ const related=jobs.filter(w=>audit?w.field==='audit'||w.auditPractice:
+  econ?['accounting','tax','audit','finance','hr'].includes(w.field):
+  social?w.field==='public':w.field==='safety')
+ const label=audit?'审计相关工作':econ?'经济相关工作':social?'社会工作':'安全生产业务'
+ const checks=[]
+ const check=(key,state,need,have)=>({key,label:key,state,need,have,detail:need+'，当前'+have})
+ const finish=(rows,title)=>{
+   const state=rollup(rows)
+   return {state,checks:rows,variants:[],variant:null,summary:title,note:t.requires.note}
+ }
+ if(id.startsWith('rk-')){
+   return finish([check('学历与年限','ok','不设学历、资历或年龄限制','仍需核实考区和报名安排')],'学历与年限不限')
+ }
+ if(id==='cet4'||id==='cet6'){
+   const college=(p.educations||[]).filter(e=>['associate','bachelor','master','doctor'].includes(e.level))
+   const active=college.some(e=>parseDate(e.startOn)&&parseDate(e.startOn)<=now&&parseDate(e.graduateOn)>=now&&
+     (e.fullTime!==false||['master','doctor'].includes(e.level)))
+   const rows=[check('在校资格',active?'ok':college.length&&college.every(e=>parseDate(e.graduateOn)&&parseDate(e.graduateOn)<now)?'fail':'unknown','全日制高校本专科在校生或在籍研究生',active?'在读':'请核对学籍及在校时间')]
+   if(id==='cet6'){
+     const scores=[...docs.filter(c=>c.templateId==='cet4').map(c=>c.examScore),...(p.exams||[]).filter(x=>x.templateId==='cet4'&&!['cancelled','idea','preparing'].includes(x.status)).map(x=>x.score)].map(x=>String(x??'').match(/^\s*(\d{1,3})\s*分?\s*$/)?.[1]).filter(Boolean).map(Number).filter(n=>n<=710)
+     const best=Math.max(...scores)
+     rows.push(check('四级成绩',!scores.length?'unknown':best>=425?'ok':'fail','四级达到 425 分',scores.length?best+' 分':'缺四级总分'))
+   }
+   rows.push(check('课程','warn','修完相应课程并符合本校报名安排','请向学校确认'))
+   return finish(rows,'在校资格与课程')
+ }
+ if(id==='cpa'){
+   const qualified=docs.find(c=>['acc-intermediate','acc-senior','audit-mid'].includes(c.templateId))
+   const grads=(p.educations||[]).filter(e=>educationRank(e.level)>=educationRank('associate')&&e.diploma!==false)
+   const grad=grads.find(e=>parseDate(e.graduateOn)&&parseDate(e.graduateOn)<=now)
+   const soon=grads.some(e=>parseDate(e.graduateOn)&&parseDate(e.graduateOn)<=end)
+   return finish([check('学历或职称',grad||qualified?'ok':soon?'warn':'unknown','专科及以上毕业学历，或会计及相关专业中级以上技术职称',grad?educationName(grad.level):qualified?qualified.name||'已登记相关职称':soon?'应届，须核验毕业信息':'缺学历或职称记录')],'专业阶段 · 另需具备完全民事行为能力')
+ }
+ const levels={highschool:0,associate:1,bachelor:2,master:3,doctor:4}
+ const edus=(p.educations||[]).filter(e=>e.level in levels&&e.role!=='辅修')
+ if(!edus.length)return finish([check('学历',p.educations?.length?'fail':'unknown','高中或中专及以上',p.educations?.length?'未达最低层次':'未填学历')],'核对学历')
+ for(const e of edus){
+   const k=levels[e.level],grad=parseDate(e.graduateOn)
+   const double=k===2&&['并行 / 双学位','第二学士学位'].includes(e.role)&&e.degree!==false
+   const second=double&&e.role==='第二学士学位'
+   let years=0,needs=[],since=null,minimum=0
+   const rows=[]
+   const title=educationName(e.level)+(double?' · '+e.role:'')
+   let credential=k<=1?e.diploma!==false:k===4||k===3&&!audit?e.degree!==false:e.degree!==false||e.diploma!==false
+   if(id==='audit-jr'||id==='econ-junior')credential=e.diploma!==false
+   if(id==='audit-mid'&&k===3)credential=e.diploma!==false||e.degree!==false
+   const status=!credential?'unknown':!grad?'unknown':grad<=now?'ok':grad<=end?'warn':'fail'
+   rows.push(check('学历',status,'取得相应学历或学位',title+' · '+(!credential?'未确认取得':!grad?'缺毕业日期':grad>now?'预计 '+e.graduateOn+'，需核对应届资格':e.graduateOn)))
+   if(id==='audit-mid'||id==='econ-intermediate'){
+     years=(audit?double:second)?2:[10,audit?5:6,4,1,0][k]
+     if(!k)needs=[audit?'audit-jr':'econ-junior']
+   }else if(id==='audit-high'){
+     minimum=1;years=[0,6,5,4,2][k]
+     needs=['audit-mid','acc-intermediate','econ-intermediate']
+   }else if(id==='econ-junior')years=0.001
+   else if(id==='fire1'){
+     minimum=1
+     if(k>0){
+       const technical=jobs.filter(w=>w.field==='fire')
+       const exact=/^消防工程(专业)?$/.test(e.major||'')
+       const base=double?[3,2]:[null,[6,4],[4,3],[2,1],[0,1]][k]
+       for(const [j,experience] of [jobs,technical].entries()){
+         if(!base[j])continue
+         const n=duration(experience,now)
+         const target=base[j]+(exact?0:1)
+         const result=!experience.length?'unknown':n>=target?(exact||n>=target+1?'ok':'warn'):duration(experience,end)>=target?'warn':'fail'
+         rows.push(check(j?'消防技术年限':'总工龄',result,(j?'消防技术':'累计工作')+'满 '+target+' 年'+(exact?'':'（相关专业，其他专业另加 1 年）'),experience.length?Math.floor(n*100)/100+' 年':'未登记'))
+       }
+       if(!exact)rows.push(check('专业类别','warn','按官方专业对照表核实',e.major||'未填'))
+     }
+   }else if(id==='safe-mid'){
+     minimum=1
+     const base=second?2:[0,5,3,1,1][k]
+     years=base
+     if(k>0&&k<4&&!/^安全工程(专业)?$/.test(e.major||'')){
+       if(duration(related,end)>=base+1)years++
+       else rows.push(check('专业','warn','相关专业按基础年限，其他专业增加 1 年',e.major||'未填专业'))
+     }
+   }else if(social){
+     const sw=/^社会工作(专业)?$/.test(e.major||'')
+     years=id==='sw-asst'?(sw?[4,2,0,0,0]:[4,4,2,2,2])[k]:(sw?[6,4,3,1,0]:[6,6,5,3,2])[k]
+     if(!k&&id==='sw-mid')needs=['sw-asst']
+     if(k&&!e.major)rows.push(check('专业','unknown','社会工作或其他专业','未填写'))
+   }
+   if(k<minimum)rows.push(check('学历层次','fail','大专及以上',title))
+   if(needs.length){
+     const hit=docs.filter(c=>needs.includes(c.templateId)).sort((a,b)=>(a.issuedOn||'9999').localeCompare(b.issuedOn||'9999'))[0]
+     const after=id==='audit-high'||id==='sw-mid'
+     if(after)since=parseDate(hit?.issuedOn)
+     rows.push(check('前置资格',!hit||after&&!since?'unknown':'ok',id==='audit-high'?'中级审计或认可的同等资格，其他替代路径需另核':audit?'初级审计资格':econ?'初级经济资格':'助理社会工作师',hit?(hit.name||'已登记')+' '+(hit.issuedOn||'缺发证日'):'未登记'))
+   }
+   if(years){
+     const have=duration(related,now,since),projected=duration(related,end,since)
+     const enough=n=>years<1?n>0:n>=years
+     const missing=related.some(w=>!parseDate(w.startOn)||w.endOn&&!parseDate(w.endOn))
+     const state=enough(have)?'ok':enough(projected)?'warn':!related.length||missing?'unknown':'fail'
+     const need=(since?'取证后':'')+label+(years<1?'经历':'满 '+years+' 年')
+     let text=!related.length?'未登记相关经历':missing?'部分经历缺日期':'截至今日 '+Math.floor(have*100)/100+' 年'
+     if(related.length&&projected>have)text+='，持续至 '+year+' 年底预计 '+Math.floor(projected*100)/100+' 年'
+     rows.push(check(label,state,need,text))
+     if((social||id==='safe-mid')&&enough(have))rows.push(check('岗位性质','warn','需核对实际职责和认可范围','已按领域估算'))
+   }
+   checks.push(finish(rows,title+'路径'))
+ }
+ const best=checks.sort((a,b)=>['ok','warn','unknown','fail'].indexOf(a.state)-['ok','warn','unknown','fail'].indexOf(b.state))[0]
+ return {...best,variants:checks.map(x=>({label:x.summary,checks:x.checks,state:x.state}))}
+}
+
 export function checkEligibility(tpl, profile, asOf = today()) {
+  if(tpl?.requires?.route)return routed(tpl,profile||{},asOf instanceof Date?asOf:parseDate(asOf)||today())
+  if(tpl?.air&&tpl.requires.minAge){
+    const age=checkAge(tpl.requires,profile,asOf)
+    const flight={key:'training',label:'训练与签注',state:'warn',need:tpl.requires.note,have:'请核对实际课程和经历',detail:tpl.tips}
+    return {state:age.state==='fail'?'fail':age.state==='unknown'?'unknown':'warn',summary:age.state==='fail'?'年龄未达标':'需核对训练经历',checks:[age,flight],variants:[],variant:null,note:tpl.tips}
+  }
+  if(tpl?.requires?.manual){
+    const need=tpl.requires.note
+    return {state:'warn',summary:'需核对公告',checks:[{key:'manual',label:'报名条件',state:'warn',need,have:'尚未自动判定',detail:need}],variants:[],variant:null,note:need}
+  }
+
+  if(tpl?.id==='bar')return legal(profile,asOf)
+
   const req = tpl?.requires;
   if (!req) {
     return {
@@ -311,7 +497,7 @@ export function checkEligibility(tpl, profile, asOf = today()) {
   if (Array.isArray(req.variants) && req.variants.length) {
     const variants = req.variants.map((v) => {
       const merged = {
-        minAge: req.minAge, maxAge: req.maxAge,
+        ...req,
         ...v,
       };
       const checks = evaluateSet(merged, profile, asOf);

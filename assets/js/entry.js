@@ -1,14 +1,14 @@
-import {addMonths,parseDate,toISODate} from './utils.js';
+import {scores} from './results.js'
+import {addMonths,parseDate,toISODate,today} from './utils.js';
 import {h} from './ui.js';
 import {TEMPLATE_MAP,templatesByDomainGroup} from './seed.js';
 
 // Preserve the catalog IDs and the old free-text level field for exports.
 const sections=[
- ['大学英语与专业英语','cet4 cet6 tem4 tem8'],['留学考试 · 雅思、托福、GRE 等','ielts ielts-gt ielts-selt toefl gre gmat'],['英语 · 翻译资格','catti3 catti2'],
  ['民航驾驶与教员','caac-vlos caac-bvlos caac-instructor'],['实名登记与培训证明','uom-real light-theory farm-uav'],['协会与航模','aopa asfc'],
- ['审计职称','audit-jr audit-mid'],['建筑师','arch1 arch2'],['结构与岩土','struct struct-ii civil-rock'],
+ ['审计职称','audit-jr audit-mid audit-high'],['建筑师','arch1 arch2'],['结构与岩土','struct struct-ii civil-rock'],
  ['种植与园艺','agronomist horticulturist'],['植保','plant-care'],['茶叶 · 加工、评审与茶艺','tea-review tea-art tea-process'],
- ['水利水电','water-civil water-safe'],['食品安全与检验','food-manager-skill food-inspector food-safety-mgr'],['食品安全体系','food-safety-auditor food-haccp'],
+ ['水利水电','water-civil water-safe'],['食品安全与检验','food-manager-skill food-inspector food-safety-mgr'],['食品安全体系','food-haccp'],
  ['生产与经营许可','food-production-lic food-business-lic'],['保健食品注册','health-food-reg'],
  ['医师资格','asst-doctor doctor tcm-special'],['执业注册','doctor-practice'],
  ['幼儿园与小学','te-kinder te-primary'],['中学教师','te-junior te-senior'],['职业与高等教育','te-voc te-college'],
@@ -19,9 +19,82 @@ const sections=[
  ['运动指导','social-sports-instructor ski-guide climb-guide'],['教练与职称','fitness-trainer swim-coach sports-coach-cert'],
  ['身份与户籍','id-card household-register'],['出生与婚姻','birth-med marriage'],['护照与签证','passport visa'],['通行证','hk-mo-pass tw-pass'],
  ['小型汽车','license-c1 license-c2 license-c5'],['客货车与摩托车','license-a license-b license-d'],
- ['水上交通','license-yacht license-ship ship-nonwatch'],['航空与农机','license-e license-tractor']
+ ['水上交通','license-yacht license-ship ship-nonwatch'],['航空器','air-student air-sport air-ppl air-cpl air-mpl air-atpl air-ir air-fi'],['农机','license-tractor']
 ].map(([name,ids])=>({name,ids:ids.split(' ')}));
+// Label the final displayed groups, including split and merged families.
+const captions=Object.fromEntries(`民航驾驶与教员|Civil Aviation Pilots & Instructors
+协会与航模|Associations & Model Aircraft
+实名登记与培训证明|Registration & Training
+行业应用与技能|Industry Skills
+会计职称|Accounting Titles
+审计职称|Auditing Titles
+执业资格|Practice Qualifications
+从业资格|Professional Qualifications
+国际证书|International Credentials
+建造师|Constructors
+监理 / 消防 / 安全|Supervision, Fire & Safety
+建筑师|Architects
+结构与岩土|Structural & Geotechnical Engineering
+水利水电|Water & Hydropower
+岗位证书|Job Certificates
+兽医 / 防疫|Veterinary Medicine & Disease Control
+种植与园艺|Crops & Horticulture
+植保|Plant Protection
+茶叶 · 加工、评审与茶艺|Tea Processing, Tasting & Service
+生产经营许可|Production & Business Licences
+食品安全与检验|Food Safety & Testing
+食品安全体系|Food Safety Systems
+营养 / 膳食|Nutrition & Dietetics
+生产与经营许可|Production & Business Licences
+保健食品注册|Health Food Registration
+烹饪与面点|Cooking & Pastry
+有机产品与检查人员|Organic Products & Inspectors
+绿色食品与检查人员|Green Food & Inspectors
+产品合规与地区标志|Product Compliance & Marks
+内审、评审与授权人员|Auditors, Assessors & Signatories
+医师资格|Physician Qualifications
+执业注册|Practice Registration
+幼儿园与小学|Preschool & Primary Education
+中学教师|Secondary School Teachers
+职业与高等教育|Vocational & Higher Education
+对外汉语|Teaching Chinese
+网络与通信|Networks & Communications
+云计算|Cloud Computing
+特种设备作业|Special Equipment Operations
+评价与消防|Assessment & Fire Safety
+法律资格与执业|Legal Qualifications & Practice
+顾问与公证|Legal Counsel & Notarisation
+公务员招录|Civil Service Recruitment
+中考与高考|School & College Entrance Exams
+专升本与继续教育|Degree Upgrades & Continuing Education
+研究生招生|Graduate Admissions
+来华留学本科入学|International Undergraduate Admissions
+高等教育毕业证|Higher Education Diplomas
+初高中与中职毕业证|Secondary School Diplomas
+学位证书|Academic Degrees
+运动指导|Sports Instruction
+教练与职称|Coaches & Professional Titles
+党员与民主党派|Political Party Membership
+身份证与户籍|Identity & Household Registration
+外国人在华身份证件与居留|Foreign Nationals in China
+护照|Passports
+通行与居住证件|Travel & Residence Documents
+永居与国籍|Permanent Residence & Citizenship
+出生与婚姻|Birth & Marriage
+自定义 · 其他身份证明|Other Identity Documents
+机动车|Motor Vehicles
+农机|Agricultural Machinery
+船舶|Vessels
+航空器|Aircraft`.split('\n').map(line=>line.split('|')))
+const progression='cet4 cet6 tem4 tem8 catti3 catti2 ielts ielts-gt ielts-selt toefl gre gmat sec-qual sec-registration fund-qual fund-registration econ-junior econ-intermediate econ-high jz2 jz2-reg jz1 jz1-reg zj2 zj2-reg zj1 zj1-reg arch2 arch2-reg arch1 arch1-reg struct-ii struct-ii-reg struct struct-reg civil-rock civil-rock-reg jl jl-reg fire1 fire1-reg safe-mid safe-mid-reg public-nutritionist registered-dietitian-tech registered-dietitian nurse nurse-reg nurse-title rk-junior rk-mid rk-network rk-senior rk-architect zhongkao gaokao-record junior-diploma high-school secondary-voc associate-degree bachelor-degree zikao-record master-degree doctor-degree'.split(' ')
+function orderGroup(rows){
+ const rank=t=>progression.indexOf(t.id)
+ return [...rows].sort((a,b)=>(rank(a)<0?999:rank(a))-(rank(b)<0?999:rank(b)))
+}
 export function entryGroups(domain,nationality){
+ return buildGroups(domain,nationality).map(({group,templates})=>({group:{...group,en:captions[group.name]||group.en},templates:orderGroup(templates)}))
+}
+function buildGroups(domain,nationality){
  const result=[];
  for(const {group,templates} of templatesByDomainGroup(domain)){
    const byKey=new Map();
@@ -37,6 +110,12 @@ export function entryGroups(domain,nationality){
      result.push(block)
    }
  }
+ if(domain==='driving'){
+ const all=result.flatMap(x=>x.templates)
+ const groups=['机动车','农机','船舶','航空器'].map((name,i)=>({group:{name,id:'transport-'+i},templates:[]}))
+ for(const t of all)groups[t.id.includes('tractor')?1:/ship|yacht/.test(t.id)?2:/^air-|^license-e$/.test(t.id)?3:0].templates.push(t)
+ return groups.filter(g=>g.templates.length)
+ }
  if(domain==='identity')return identityGroups(result.flatMap(g=>g.templates),nationality);
  return result;
 }
@@ -47,16 +126,17 @@ function identityGroups(items,nationality){
    if(rows.length)groups.push({group:{id,name},templates:rows})
  }
  const domestic=['id-card','household-register','hk-mo-pass','tw-pass','cn-hm','cn-tw','cn-res-hk','cn-res-mo','cn-res-tw'];
- const hidden=t=>t.relatedTo||(cn&&(t.group==='incoming'||t.id==='cn-hm-intl')&&!t.isVisa)||(foreign&&domestic.includes(t.id));
+ const hidden=t=>foreign&&t.fee||t.relatedTo||(cn&&(t.group==='incoming'||t.id==='cn-hm-intl')&&!t.isVisa)||(foreign&&domestic.includes(t.id));
  const extra=items.filter(hidden),main=items.filter(t=>!hidden(t));
  const first=['passport','passport-hk','passport-mo','passport-tw'];
  const rank=t=>first.includes(t.id)?first.indexOf(t.id):t.id==='passport-other'?20:4;
  const compare=(a,b)=>rank(a)-rank(b)||a.name.localeCompare(b.name,'zh-CN');
+ group('party','党员与民主党派',main.filter(t=>t.fee));
  group('identity-docs','身份证与户籍',main.filter(t=>['id-card','household-register'].includes(t.id)));
  group('incoming','外国人在华身份证件与居留',main.filter(t=>t.group==='incoming'&&!t.isVisa));
  group('passports','护照',main.filter(t=>t.isPassport).sort(compare).concat(main.filter(t=>t.isVisa)));
  group('passes','通行与居住证件',main.filter(t=>t.group==='regional'||['hk-mo-pass','tw-pass'].includes(t.id)));
- group('migration','永居与国籍',main.filter(t=>t.country).sort((a,b)=>a.country.localeCompare(b.country,'zh-CN')||Number(a.id.startsWith('citizen-'))-Number(b.id.startsWith('citizen-'))));
+ group('migration','永居与国籍',main.filter(t=>t.country).sort((a,b)=>Number(b.country==='中国')-Number(a.country==='中国')||a.country.localeCompare(b.country,'zh-CN')||Number(a.id.startsWith('citizen-'))-Number(b.id.startsWith('citizen-'))));
  group('civil','出生与婚姻',main.filter(t=>['birth-med','marriage'].includes(t.id)));
  group('custom-identity','自定义 · 其他身份证明',extra);
  return groups
@@ -69,18 +149,31 @@ export function parentField(t,docs,chosen='',wizard=false){
  return `<label class="field span-2"><span class="field__label">${h(title)}</span><select class="select" name="parentDocumentId" data-parent-for="${h(t.id)}"><option value="">暂不关联</option>${options.map(c=>`<option value="${h(c.id)}" ${selected===c.id?'selected':''}>${h(c.name)}${c.number?' · 尾号 '+h(c.number.slice(-4)):c.issuedOn?' · '+h(c.issuedOn):''}</option>`).join('')}</select></label>`
 }
 export function renderItems(items,row,selected=()=>false){
+ const regional=(rows,render)=>{
+   const buckets=new Map()
+   for(const t of rows){
+     const k=t.id==='passport'||t.country==='中国'||['passport-mo','passport-hk','passport-tw'].includes(t.id)?'中国':t.region||'其他'
+     if(!buckets.has(k))buckets.set(k,[])
+     buckets.get(k).push(t)
+   }
+   return ['中国','亚洲','欧洲','美洲','大洋洲','非洲','其他'].map(k=>{
+     const part=buckets.get(k)
+     return !part?'':part.length<=4?render(part):fold(k+' · '+part.length,part,render(part),part.some(selected))
+   }).join('')
+ }
  const fold=(title,rows,body,open=false)=>`<details class="identity-branch" ${open?'open':''}><summary>${h(title)}</summary>${body}</details>`;
  if(items.some(t=>t.isPassport||t.isVisa)){
    const visas=items.filter(t=>t.isVisa);
    const passports=items.filter(t=>!t.isVisa);
-   return (visas.length?fold('签证 · 关联护照',visas,visas.map(row).join(''),visas.some(selected)):'')+passports.map(row).join('')
+   return (visas.length?fold('签证 · 关联护照',visas,visas.map(row).join(''),visas.some(selected)):'')+regional(passports,list=>list.map(row).join(''))
  }
  if(items.some(t=>t.country)){
-   return [...new Set(items.map(t=>t.country))].map(country=>{
+   return regional(items,items=>[...new Set(items.map(t=>t.country))].map(country=>{
      const rows=items.filter(t=>t.country===country),a=rows[0];
+     if(rows.length===1)return row(a)
      return fold(country+(a.standardRoute?'　永居 → 国籍':'　居留 / 国籍'),rows,
        '<div class="field__hint">'+h(a.routeNote)+'</div>'+rows.map(row).join(''),rows.some(selected))
-   }).join('')
+   }).join(''))
  }
  return items.map(row).join('')
 }
@@ -104,8 +197,6 @@ assign('gmat','考试版本或考点');
 assign('ielts-gt','形式:机考 纸笔|考试地点');
 assign('ielts-selt','考试类型:学术类 培训类 生活技能类|UKVI 场次或级别');
 assign('catti2 catti3','方向:笔译 口译|语种:英语 日语 法语 德语 西班牙语');
-assign('dele-a1 dele-a2 dele-b1 dele-b2 dele-c1 dele-c2','考点及场次');
-assign('jlpt-n1 jlpt-n2 jlpt-1-extra jlpt-2-extra jlpt-3-extra','场次:7月 12月|考点');
 assign('hsk','HSK等级:一级 二级 三级 四级 五级 六级 七级 八级 九级|总分或分项成绩');
 assign('putonghua','等级:一级甲等 一级乙等 二级甲等 二级乙等 三级甲等 三级乙等');
 assign('topik','等级:1级 2级 3级 4级 5级 6级');
@@ -116,7 +207,7 @@ assign('audit-jr audit-mid','审计方向:内部审计 国家审计 社会审计
 assign('econ-junior econ-intermediate econ-high','专业:工商管理 人力资源管理 金融 财政税收 建筑与房地产经济 农业经济 保险 运输经济 旅游经济 知识产权');
 assign('cpa','状态:执业 非执业|事务所');assign('tax-agent','专长:税务代理 税务咨询 涉税鉴证');
 assign('cma acca','阶段:学员 准会员 会员|注册地区');
-assign('fund-qual','考试科目:科目一 科目二 科目三');assign('sec-qual','业务:证券投资 基金销售 基金管理 投资顾问');
+assign('fund-registration sec-registration','登记机构、岗位与执业范围');
 assign('jz2 jz2-reg','专业:建筑工程 市政公用工程 机电工程 公路工程 水利水电工程 矿业工程|登记:主项 增项');
 assign('jz1 jz1-reg','专业:建筑工程 市政公用工程 机电工程 公路工程 水利水电工程 矿业工程 铁路工程 民航机场工程 港口与航道工程 通信与广电工程|登记:主项 增项');
 assign('zj1 zj2','专业:土木建筑 安装工程 交通运输 水利工程');
@@ -135,10 +226,30 @@ assign('water-civil','水利专业:水利水电工程规划 水工结构 水利�
 assign('water-safe','岗位:主要负责人 项目负责人 专职安全生产管理人员|所在施工企业');
 assign('food-manager-skill',grades+'|环节:生产 销售 餐饮|管理范围');
 assign('food-inspector',grades+'|检测方向:理化 微生物 感官|样品类别');
+assign('organic-cn','环节:生产 加工|获证组织、基地与产品范围')
+assign('green-cn','标志使用人、商标与核准产品')
+assign('organic-in organic-check','方向:种植 养殖 加工|检查范围与单位')
+assign('green-in green-check green-supervise','领域:种植 畜牧 水产 加工|所在单位及负责地区')
+assign('prod-ce prod-ukca','文件:符合性声明 检测报告 第三方证书 技术文件|产品型号、法规及标准版本')
+assign('prod-ccc','产品单元、工厂和认证标准')
+assign('prod-fcc','路径:Certification SDoC|设备型号与适用规则')
+assign('prod-pse','标志:菱形 圆形|电气用品类别和型号')
+assign('lab-cma-cn','机构、地址及检验检测能力范围')
+assign('cnas-lab','类型:检测 校准|实验室、项目与认可范围')
+assign('cnas-med','医学实验室与获认可项目')
+assign('cnas-inspect','检验机构、对象与检验范围')
+assign('lab-audit lab-signer','体系:CMA CNAS|单位、标准与授权范围')
+assign('lab-review cnas-review','专业领域、评审范围及聘任单位')
+for(const n of ['9001','14001','45001','22000']){
+ const base='iso-'+n
+ assign(base+'-org','审核:初次认证 监督审核 再认证|获证组织、认证范围及标准版本')
+ assign(base+'-internal','记录:培训合格 单位任命|培训单位与审核范围')
+ assign(n==='22000'?'food-safety-auditor':base+'-external','注册级别:实习审核员 审核员|注册机构、专业范围与其他级别')
+}
 assign('food-haccp','获证组织、产品及认证范围');
 assign('csca-record','科目:文科中文 理科中文 数学 物理 化学|分科成绩或申请院校');
 assign('seed-lic','种类:农作物 林木 草种');assign('pesticide-lic','经营范围:常规农药 限制使用农药');
-assign('food-safety-mgr','岗位:食品安全员 食品安全总监|企业或培训单位');assign('food-safety-auditor','环节:生产 流通 餐饮|产品类别');
+assign('food-safety-mgr','岗位:食品安全员 食品安全总监|企业或培训单位');
 assign('public-nutritionist','技能等级:四级/中级工 三级/高级工 二级/技师 一级/高级技师|专业方向');
 assign('registered-dietitian registered-dietitian-tech','方向:公共营养 临床营养 运动营养|注册方向或备注');
 assign('cn-permit','居留类型:工作类 学习类 记者类 团聚类 私人事务类|加注事项');
@@ -156,10 +267,6 @@ assign('te-voc te-college','学科:工学 理学 医学 教育学 艺术学|专�
 assign('psych-counselor','方向:学校心理 家庭咨询 职场心理');
 assign('hcia hcip ccna','技术方向:数通 安全 无线 云计算');assign('aliyun-acp','方向:云计算 大数据 云安全');
 assign('rk-junior rk-mid rk-senior rk-network rk-architect','应用方向:软件开发 网络工程 系统集成 信息安全|专业名称');
-assign('ncre-1','科目:WPS Office应用 MS Office应用 Photoshop应用 网络安全素质教育 人工智能与大模型基础');
-assign('ncre-2','科目:C语言 Java Access C++ MySQL Web程序设计 MS Office高级应用与设计 Python WPS Office高级应用与设计 openGauss CAD设计与综合应用');
-assign('ncre-3','科目:网络技术 数据库技术 信息安全技术 嵌入式系统开发技术 Linux应用与开发技术');
-assign('ncre-4','科目:网络工程师 数据库工程师 信息安全工程师 嵌入式系统开发工程师 Linux应用与开发工程师');
 assign('pmp','项目类型:软件研发 工程建设 产品交付');assign('cisp','方向:CISE CISO');
 assign('elec-low elec-high','工种:运行维护 安装检修|作业项目');assign('welder','工艺:熔化焊 压力焊 钎焊');
 assign('work-height','项目:登高架设 高处安装维护拆除');assign('hazmat','作业项目或工艺');assign('forklift-n1','作业场景:仓储 物流 工厂');
@@ -185,9 +292,10 @@ export function extraFields(t,info={},wizard=false){
  <label class="field">每次停留上限（天）<input class="input" name="stayDays" data-extra-key="stayDays" type="number" min="1" step="1" placeholder="按签证填写" value="${h(info.stayDays||'')}"></label>
  ${wizard?`<label class="field span-2">入境有效期截止日<input class="input" name="expiresOn" type="date" data-extra-key="expiresOn" value="${h(info.expiresOn||'')}"></label>`:''}
  <small class="field__hint span-2">按用途预填的期限仅供估算。请核对签证上的截止日，停留期另计。</small></div>`;
+ if(t.fee)return `<p class="span-2">${h(t.tips)} 保存后在详情维护缴费及组织任务。</p>`;
  if(t.documentOnly)return '';
- return `<div class="span-2 form-grid" data-result="${h(t.id)}"><label class="field">考试成绩（选填）<input class="input" name="examScore" data-extra-key="examScore" placeholder="分数、等级或单科成绩" value="${h(info.examScore||'')}"></label>
- <label class="field">实际考试日期（选填）<input class="input" type="date" name="examDate" data-extra-key="examDate" value="${h(info.examDate||'')}"></label></div>`
+ return `<div class="span-2 form-grid" data-result="${h(t.id)}">${/^license-(a|b|c1|c2|c5|d)$/.test(t.id)?`<label class="field span-2">初次领证日期（按未满分情况估算换领阶段，请核实）<input type="date" class="input" name="firstOn" data-extra-key="firstOn" value="${h(info.firstOn||'')}"></label>`:''}<label class="field">总分 / 等级（选填）<input class="input" name="examScore" data-extra-key="examScore" placeholder="分数、等级或单科成绩" value="${h(info.examScore||'')}"></label>
+ <label class="field">实际考试日期（选填）<input class="input" type="date" name="examDate" data-extra-key="examDate" value="${h(info.examDate||'')}"></label>${scores(t,info)}</div>`
 }
 export function bindExtraFields(root,save=()=>{}){
  const find=el=>el.closest('.tpl-pick__form, #cert-form');
@@ -202,10 +310,23 @@ export function bindExtraFields(root,save=()=>{}){
  function sync(e){
    const el=e.target,area=find(el);
    if(!area)return;
+   const extra=el.closest('[data-record]')
+   if(extra&&el.dataset.extraKey){save(extra.dataset.record,el.dataset.extraKey,el.value);return}
    const box=area.querySelector('[data-visa],[data-result]');
    if(!box)return;
    const id=box.dataset.visa||box.dataset.result;
    if(el.dataset.extraKey)save(id,el.dataset.extraKey,el.value);
+   if(box.dataset.result&&e.type==='input'&&!el.dataset.linked){
+     const issue=area.querySelector('[name=issuedOn],[data-act=set-issued]'),test=area.querySelector('[name=examDate]')
+     if(issue&&test&&(el===test||el===issue)){
+       el.dataset.touched='1'
+       const peer=el===test?issue:test
+       if(el.value&&!peer.dataset.touched&&(!peer.value||peer.value===peer.dataset.suggested||peer===issue&&issue.value===toISODate(today())&&!issue.dataset.existing)){
+         peer.value=el.value;peer.dataset.suggested=el.value;peer.dataset.linked='1'
+         peer.dispatchEvent(new Event('input',{bubbles:true}));delete peer.dataset.linked
+       }
+     }
+   }
    if(!box.dataset.visa)return;
    const term=box.querySelector('[name=visaTerm]');
    if(el.name==='expiresOn'&&!el.dataset.auto){
@@ -233,14 +354,15 @@ export function bindExtraFields(root,save=()=>{}){
 assign('hk-mo-pass','目的地:香港 澳门|签注:个人旅游 团队旅游 商务 探亲');assign('tw-pass','签注:探亲 学习 商务');
 assign('license-a','准驾车型:A1 A2 A3');assign('license-b','准驾车型:B1 B2');assign('license-d','准驾车型:D E F');
 assign('license-c1 license-c2 license-c5','取得方式:初领 增驾 换领|其他准驾车型');
-assign('license-e','执照:私用 商用 航线运输|航空器类别');assign('license-yacht','航区:内河 海上|游艇类别');assign('license-ship ship-nonwatch','航区:沿海 无限航区|职务或等级');assign('license-tractor','准驾机型:G1 G2 K1 K2 L R S');
+assign('air-ppl air-cpl air-atpl air-ir air-fi air-sport','航空器:飞机 直升机 滑翔机 轻型运动航空器|级别:单发 多发 陆地 水上|按执照补充型别与限制')
+assign('air-student air-sport air-ppl air-cpl air-mpl air-atpl air-ir air-fi','航空器:飞机 直升机 初级飞机 滑翔机 自由气球 飞艇 其他|级别与型别');assign('license-yacht','航区:内河 海上|游艇类别');assign('license-ship ship-nonwatch','航区:沿海 无限航区|职务或等级');assign('license-tractor','准驾机型:G1 G2 K1 K2 L R S');
 export function pilot(id){return ['caac-vlos','caac-bvlos'].includes(id)}
 export function resolvePilot(id,value){
  return pilot(id)?(value.split(' · ').includes('超视距')?'caac-bvlos':'caac-vlos'):id;
 }
 export function direction(t,value='',wizard=false,instructorOn=''){
  const id=t?.id||'';
- const spec=options[id]||options[id.replace(/-reg$/,'')]||'专业、等级或备注';
+ const spec=t?.choices||t?.selectPapers?'考试场次或备注':t?.levels?.length?'等级:'+t.levels.join(' ')+(t.domainId==='workplace'?'|软件版本、评价机构或备注':'|考点或分项等级'):id==='lang-fa'?'考试类别、考点及分项得分':t?.fee?'组织关系所在地或备注':options[id]||options[id.replace(/-reg$/,'')]||'专业、等级或备注';
  const parts=value.split(/\s*·\s*/).filter(Boolean);
  let hint='',rows='';
  for(const line of spec.split('|')){
@@ -260,7 +382,7 @@ export function direction(t,value='',wizard=false,instructorOn=''){
  };
  const placeholder=hint||(['caac-vlos','caac-bvlos','caac-instructor','aopa'].includes(id)?'其他机型或签注':'')||examples[t?.domainId]||'自定义方向';
  const drone=pilot(id)||id==='caac-instructor';
- const guide=id==='ba-award'&&value.includes('食品科学与工程')?'<div class="field__hint">食品科学与工程可授工学或农学学士，请按学校实际授予的学位核对。</div>':id.endsWith('-award')?'<div class="field__hint">学位门类可修改，按学位证书核对。专业学位可直接填写名称。</div>':t?.mobility?`<div class="field__hint">${h(t.mobility)}，含落地签等，出行前另核。</div>`:id==='hsk'?'<div class="field__hint">一至六级分级报考，七至九级合卷。按成绩报告选择实际级别，日期填考试日。</div>':id==='uom-real'?'<div class="field__hint">逐架登记，编号填实名登记标志。此处不记录操控员资格。</div>':drone?`<div class="field__hint">航空器五类请在「无人机实名登记」中选择。微型、轻型通常免操控员执照。轻型在管制空域另核理论培训证明。大型超视距运行条件另核，飞行范围仅作记录。</div>`:'';
+ const guide=id.startsWith('lang-')?`<div class="field__hint">${h(t.tips)}</div>`:id==='ba-award'&&value.includes('食品科学与工程')?'<div class="field__hint">食品科学与工程可授工学或农学学士，请按学校实际授予的学位核对。</div>':id.endsWith('-award')?'<div class="field__hint">学位门类可修改，按学位证书核对。专业学位可直接填写名称。</div>':t?.mobility?`<div class="field__hint">${h(t.mobility)}，含落地签等，出行前另核。</div>`:id==='hsk'?'<div class="field__hint">一至六级分级报考，七至九级合卷。按成绩报告选择实际级别，日期填考试日。</div>':id==='uom-real'?'<div class="field__hint">逐架登记，编号填实名登记标志。此处不记录操控员资格。</div>':drone?`<div class="field__hint">航空器五类请在「无人机实名登记」中选择。微型、轻型通常免操控员执照。轻型在管制空域另核理论培训证明。大型超视距运行条件另核，飞行范围仅作记录。</div>`:'';
  const teacher=pilot(id)?`<label class="field teacher-date" ${value.includes('教员等级')?'':'hidden'}><span class="field__label">教员等级颁发或更新日期</span>
  <input class="input" type="date" data-teacher value="${h(instructorOn)}">
  <span class="field__hint">教员等级另计至第 36 个日历月末。未填日期不推算，已单独建档的无需重复登记。</span></label>`:'';
@@ -283,7 +405,7 @@ export function bindDirections(root,changed){
    if(!b)return;
    const box=b.closest('.directions');
    const single=['视距内','超视距'].includes(b.dataset.choice);
-   const type=b.closest('[aria-label="用途"],[aria-label="次数"],[aria-label="考试类型"],[aria-label="学习形式"],[aria-label="门类"],[aria-label="水利专业"],[aria-label="岗位"],[aria-label="类型"],[aria-label="执照类型"],[aria-label="航空器分类"],[aria-label="HSK等级"],[aria-label="居留类型"],[aria-label="技能等级"],[aria-label="等级"]');
+   const type=b.closest('[aria-label="用途"],[aria-label="次数"],[aria-label="考试类型"],[aria-label="学习形式"],[aria-label="门类"],[aria-label="水利专业"],[aria-label="岗位"],[aria-label="类型"],[aria-label="执照类型"],[aria-label="航空器分类"],[aria-label="HSK等级"],[aria-label="居留类型"],[aria-label="技能等级"],[aria-label="注册级别"],[aria-label="等级"]');
    if(type)for(const item of b.parentElement.children)if(item!==b)item.setAttribute('aria-pressed','false');
    if(pilot(box.dataset.direction)){
      if(b.dataset.choice==='教员等级'){
@@ -404,6 +526,6 @@ export function mountDateFields(){
    close()
  },true);
  document.addEventListener('keydown',e=>{if(pop&&e.key==='Escape'){e.stopImmediatePropagation();close()}},true);
- window.addEventListener('resize',close);
- document.addEventListener('scroll',e=>{if(pop&&!pop.contains(e.target))close()},true)
+ window.addEventListener('resize',()=>{if(!pop?.contains(document.activeElement))close()});
+ document.addEventListener('scroll',e=>{if(pop&&!pop.contains(e.target)&&!pop.contains(document.activeElement))close()},true)
 }

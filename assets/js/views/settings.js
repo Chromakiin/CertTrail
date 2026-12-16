@@ -4,7 +4,7 @@
  * 这个应用没有账号、没有云同步，数据全在本机浏览器里。
  * 所以"备份"是这里最重要的一块——清一次浏览器数据就什么都没了。
  */
-import { DOMAINS, CERT_TEMPLATES, CATALOG_VERSION, DOMAIN_MAP } from '../seed.js';
+import { makeDomain,domainCreator,domainInput,domainAddButton, DOMAINS, CERT_TEMPLATES, CATALOG_VERSION, DOMAIN_MAP } from '../seed.js';
 import { ic, h, toast, confirmDialog, fmtDate } from '../ui.js';
 import { icon, domainIcon } from '../icons.js';
 import { formatBytes, pickFile } from '../utils.js';
@@ -211,13 +211,26 @@ export function render(ctx) {
           ${ic('bell', { size: 16 })}
           <div>
             <div class="settings-card__title">提醒</div>
-            <div class="settings-card__desc">到期前多久开始提醒你</div>
+            <div class="settings-card__desc">证件到期、考试、国籍复核、缴费与检查前 100、30、7、1 天，本地时间上午 9 点起每天合并提醒一次。</div>
           </div>
         </div>
         <div class="settings-card__body">
           <div class="settings-row">
             <div class="settings-row__label">
-              提前量
+              系统通知 · 当前档案
+              <span class="settings-row__hint" data-notify-info></span>
+            </div>
+            <button class="btn btn--secondary" data-notify-toggle>开启通知</button>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row__label">系统日历 · 当前档案
+              <span class="settings-row__hint" data-calendar-info>包含证件到期与考试提醒，手动导入后改期须重新导入。</span>
+            </div>
+            <div class="ct-actions"><button class="btn btn--secondary" data-calendar-toggle hidden>开启同步</button><button class="btn btn--secondary" data-calendar-retry hidden>重新同步</button><button class="btn btn--secondary" data-calendar-export>导出日历</button></div>
+          </div>
+          <div class="settings-row">
+            <div class="settings-row__label">
+              仪表盘提前量
               <span class="settings-row__hint">影响仪表盘"临期"与"待办"的判断线</span>
             </div>
             <select class="select select--sm" data-act="set-remind">${remindOpts}</select>
@@ -242,7 +255,11 @@ export function render(ctx) {
           </div>
         </div>
         <div class="settings-card__body">
-          <div class="dom-toggles">${domainToggles}</div>
+          <div class="dom-toggles">${domainToggles}</div>${domainCreator}
+          <details class="fold" ${app.interestsOpen?'open':''}><summary>感兴趣的考试领域 · ${profile.interests?'自选':'跟随追踪领域'}</summary>
+          <p class="settings-card__desc">只用于补充考试推荐。可单独选择，取消全部即关闭兴趣推荐。</p>
+          <div class="dom-toggles">${DOMAINS.filter(d=>d.id!=='identity').map(d=>`<label class="check-row"><input type="checkbox" data-interest="${d.id}" ${(profile.interests??profile.domains).includes(d.id)?'checked':''}>${h(d.name)}</label>`).join('')}</div>
+          <button class="btn btn--ghost" data-follow-interests>恢复跟随追踪领域</button></details>
         </div>
       </section>
 
@@ -250,7 +267,9 @@ export function render(ctx) {
         <div class="settings-card__head">
           ${ic('cloud', { size: 16 })}
           <div>
-            <div class="settings-card__title">当前档案备份</div>
+            <div class="settings-card__title">当前档案备份 · v1.20.0</div>
+<label><input type="checkbox" id="encrypt" ${globalThis.localStorage?.getItem("ct.encrypt")!=="off"?"checked":""}> 加密整个档案备份（含附件和复制 JSON，适用于所有导出入口）</label>
+<p>电脑导出后，请将 JSON 文件通过 USB 或文件传输助手传至手机，在手机上用证迹打开或选择「从文件还原」。不会自动发送，含附件时建议加密。启用后文件和复制的 JSON 均须口令解密。本机工作数据不随备份加密。口令遗失无法恢复。已有档案时导入会另建档案。</p>
             <div class="settings-card__desc">
               最近备份：${lastBackup}
               ${backupStaleDays !== null && backupStaleDays > 30
@@ -269,13 +288,13 @@ export function render(ctx) {
             </div>
           </div>
           <div class="settings-actions">
-            <button class="btn btn--primary" data-act="backup">${ic('download', { size: 15 })}导出备份</button>
-            <button class="btn btn--secondary" data-act="restore">${ic('upload', { size: 15 })}从文件还原</button>
-            <button class="btn btn--ghost" data-act="copy-json">${ic('copy', { size: 15 })}复制 JSON</button>
+            <button class="btn btn--primary" data-ct="backup">${ic('download', { size: 15 })}导出备份</button>
+            <button class="btn btn--secondary" data-ct="restore">${ic('upload', { size: 15 })}从文件还原</button>
+            <button class="btn btn--ghost" data-ct="copy-json">${ic('copy', { size: 15 })}复制 JSON</button>
           </div>
           <div class="notice notice--info" style="margin-top:var(--sp-3)">
             ${ic('alert', { size: 15 })}
-            <div>清空浏览器数据、换设备、用无痕模式，都会让本地数据消失。建议每月导出一次备份，文件可以放到你自己习惯的网盘里。</div>
+            <div>清空浏览器数据、换设备、用无痕模式，都会让本地数据消失。建议定期加密备份，单独保管口令。</div>
           </div>
         </div>
       </section>
@@ -290,7 +309,7 @@ export function render(ctx) {
         </div>
         <div class="settings-card__body">
           <div class="settings-row settings-row--stack">
-            <div class="settings-row__label">姓名</div>
+<div class="settings-row__label">姓名</div>
             <input class="input input--sm" data-act="set-name" value="${h(profile.name || '')}" placeholder="不填也可以">
           </div>
           <div class="settings-kv">
@@ -343,18 +362,18 @@ export function render(ctx) {
         <div class="settings-card__head">
           ${ic('sparkles', { size: 16 })}
           <div>
-            <div class="settings-card__title">示例与重置</div>
+            <div class="settings-card__title">示例与档案版本</div><p>复制后直接进入新档案的仪表盘。可从侧栏选择带日期的版本，或切回原档查看与恢复。</p>
             <div class="settings-card__desc">试用、或者从头再来</div>
           </div>
         </div>
         <div class="settings-card__body">
           <div class="settings-actions settings-actions--col">
-            <button class="btn btn--secondary btn--block" data-act="load-sample">${ic('sparkles', { size: 15 })}装载示例数据</button>
-            <button class="btn btn--secondary btn--block" data-act="reset-onboarding">${ic('refresh', { size: 15 })}重走引导流程</button>
-            <button class="btn btn--secondary btn--danger btn--block" data-act="wipe">${ic('trash', { size: 15 })}清空当前档案</button>
+            <button class="btn btn--secondary btn--block" data-ct="demo">${ic('sparkles', { size: 15 })}装载示例数据</button>
+            <button class="btn btn--secondary btn--block" data-ct="fork">${ic('refresh', { size: 15 })}复制为新档案</button>
+            <button class="btn btn--secondary btn--danger btn--block" data-act="wipe">${ic('trash', { size: 15 })}删除当前档案</button>
           </div>
           <p class="settings-foot">
-            示例数据会替换整份档案，用于体验图表和待办。清空不可撤销，建议先导出备份。
+            示例仅在内存中运行，退出即恢复原档，用于体验图表和待办。清空不可撤销，建议先导出备份。
           </p>
         </div>
       </section>
@@ -362,7 +381,9 @@ export function render(ctx) {
     </div>
 
     <div class="settings-version">
-      证迹 CertTrail · 本地版 · 数据格式 v1
+            <button class="btn btn--secondary" data-ct="update">检查更新 · v1.20.0</button><p>网页 / PWA 刷新加载新版，Windows 下载并替换 EXE，Android 手动下载同签名 APK 覆盖安装。更新前请备份。</p>
+
+      证迹 CertTrail · v1.20.0 · 本地版
     </div>`;
 }
 
@@ -379,6 +400,19 @@ export function mount({ root, store: s, app: a, render }) {
   app = a || app;
   rerender = render || rerender;
 
+  root.addEventListener('change',e=>{
+    if(e.target.matches('[data-interest]')){
+      app.interestsOpen=true
+      store.updateProfile({interests:[...root.querySelectorAll('[data-interest]:checked')].map(x=>x.dataset.interest)})
+    }
+  })
+  domainAddButton(root)?.addEventListener('click',()=>{
+    const field=makeDomain(domainInput(root).value)
+    if(!field)return toast('请输入未使用的领域名称')
+    const p=store.state.profile
+    store.updateProfile({customDomains:[...(p.customDomains||[]),field],domains:[...p.domains,field.id]})
+  })
+  root.querySelector('[data-follow-interests]')?.addEventListener('click',()=>{app.interestsOpen=true;store.updateProfile({interests:null})})
   root.addEventListener('click', async (e) => {
     const t = e.target.closest('[data-act]');
     if (!t) return;
@@ -411,21 +445,6 @@ export function mount({ root, store: s, app: a, render }) {
         rerender();
         break;
       }
-      case 'backup': {
-        store.downloadBackup();
-        toast('备份文件已下载', { type: 'ok' });
-        rerender();
-        break;
-      }
-      case 'copy-json': {
-        try {
-          await navigator.clipboard.writeText(store.exportJSON());
-          toast('JSON 已复制到剪贴板', { type: 'ok' });
-        } catch {
-          toast('复制失败，请用「导出备份」', { type: 'err' });
-        }
-        break;
-      }
       case 'del-feedback': {
         store.removeFeedback(t.getAttribute('data-id'));
         toast('已移除', { type: 'ok' });
@@ -455,55 +474,16 @@ export function mount({ root, store: s, app: a, render }) {
         }
         break;
       }
-      case 'restore': {
-        const file = await pickFile('application/json,.json');
-        if (!file) return;
-        try {
-          const text = await file.text();
-          const res = await store.importJSON(text, { mode: 'replace' });
-          toast(`已还原 ${res.added} 个证件`, { type: 'ok' });
-          rerender();
-        } catch (err) {
-          toast(err.message || '还原失败', { type: 'err' });
-        }
-        break;
-      }
-      case 'load-sample': {
-        const ok = await confirmDialog({
-          title: '装载示例数据？',
-          message: '会用一份完整的示例档案覆盖当前数据（5 个证件 + 2 个备考目标）。已经录入的内容会丢失，建议先导出备份。',
-          confirmText: '装载',
-          danger: true,
-        });
-        if (!ok) return;
-        store.loadSample();
-        toast('示例数据已装载', { type: 'ok' });
-        rerender();
-        break;
-      }
-      case 'reset-onboarding': {
-        const ok = await confirmDialog({
-          title: '重走引导流程？',
-          message: '不会删除任何证件，只是重新选一次追踪领域。',
-          confirmText: '开始',
-        });
-        if (!ok) return;
-        store.updateProfile({});
-        store.apply((st) => { st.onboarded = false; }, 'onboarding/reset');
-        location.hash = '#/';
-        break;
-      }
       case 'wipe': {
+        if(store.demo)return toast('请先退出示例');
         const ok = await confirmDialog({
-          title: '清空当前档案？',
-          message: '仅删除当前档案的证件、继续教育记录、附件和备考目标，其他人的档案不受影响，无法撤销。建议先导出备份。',
-          confirmText: '确认清空',
+          title: '删除当前档案？',
+          message: '将移除「'+(store.state.profile.name||'当前档案')+'」及其经历、证件、附件、考试、本机提醒和自动同步的日程。其他档案和已导出的文件不变。无法撤销，建议先备份。',
+          confirmText: '确认删除',
           danger: true,
         });
         if (!ok) return;
-        await store.resetAll({ keepSettings: true });
-        toast('已清空', { type: 'ok' });
-        location.hash = '#/';
+        try{await store.resetAll()}catch(err){toast('删除失败，请核对本地存储。'+err.message,{type:'err'})}
         break;
       }
     }

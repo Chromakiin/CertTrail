@@ -1,3 +1,7 @@
+import {workYearsIn,workFieldName} from '../profile.js'
+import {checkEligibility,CHECK_STATE} from '../eligibility.js'
+import {paperInput,bindPapers} from '../papers.js'
+import {scores,readScores,tracker} from '../results.js'
 import {openBulk} from '../bulk.js';
 /**
  * 考试追踪：把"下一个想考的证"变成有日期、有状态的计划。
@@ -6,14 +10,15 @@ import {openBulk} from '../bulk.js';
  */
 import {
   examDaysLeft, nextExamWindow, domainMeta, EXAM_STATUS_META,
-  progressionPath, advancedOptions, certificateEvents,
+  progressionPath, certificateEvents,
 } from '../model.js';
 import {entryGroups} from '../entry.js';
-import { TEMPLATE_MAP, DOMAIN_MAP, templatesByDomain } from '../seed.js';
+import { DOMAINS, TEMPLATE_MAP, DOMAIN_MAP, templatesByDomain } from '../seed.js';
 import { ic, h, examBadge, emptyState, modal, confirmDialog, toast, fmtDays, fmtDueDate } from '../ui.js';
 import { icon, domainIcon } from '../icons.js';
 import { fmtDate, toISODate, today, parseDate } from '../utils.js';
 
+import {visaPanel,visaPreset} from '../records.js'
 import { renderCertEditor } from './editor.js';
 let store = null;
 
@@ -26,6 +31,17 @@ const COLUMNS = [
 
 /* ── 单条卡片 ── */
 
+export function conflicts(exams,item){
+ const date=item.targetDate
+ if(!date)return []
+ return exams.filter(e=>(!item.id||e.id!==item.id)&&['idea','preparing','registered'].includes(e.status)&&e.targetDate&&
+ (e.dateEstimated||item.dateEstimated?e.targetDate.slice(0,7)===date.slice(0,7):e.targetDate===date))
+ .map(e=>({name:e.name,exact:!e.dateEstimated&&!item.dateEstimated}))
+}
+function conflictHint(exams,item){
+ const clashes=conflicts(exams,item)
+ return clashes.length?`<div class="exam-warning">${clashes.map(x=>`<div>${x.exact?'同日考试':'考期可能重叠'} · ${h(x.name)}</div>`).join('')}</div>`:''
+}
 function examCard(exam) {
   const tpl = TEMPLATE_MAP[exam.templateId] || {};
   const domain = domainMeta(exam.domainId);
@@ -55,13 +71,17 @@ function examCard(exam) {
       ${countdown ? `<span class="countdown ${days !== null && days >= 0 && days <= 30 ? 'countdown--soon' : ''}">${countdown}</span>` : ''}
     </div>
 
-    ${exam.score?`<strong>成绩 · ${h(exam.score)}</strong>`:''}
+    <div class="exam-card__name">${h([exam.name,exam.languageLevel,exam.studyMode,exam.gradProgram].filter(Boolean).join(' · '))}</div>
+    ${isDone?'':conflictHint(store.state.exams,exam)}
+    ${isDone&&!exam.subjects?.some(r=>r.score||r.status&&r.status!=='自动')?'':tracker(tpl,exam)}
+    ${exam.score||exam.rank||exam.province?`<div class="exam-result">${h([exam.province,exam.score?'成绩 '+exam.score:'',exam.rank?'名次 '+exam.rank:''].filter(Boolean).join(' · '))}</div>`:''}
+    ${exam.resultCertId?`<a class="exam-link" href="#/certs/${encodeURIComponent(exam.resultCertId)}">查看关联证件 →</a>`:exam.status==='passed'&&tpl.id&&!tpl.examOnly?`<button class="btn btn--secondary" data-act="convert" data-id="${h(exam.id)}">转为证件</button>`:''}
+    ${visaPanel(exam,store.state,true)}
     ${tpl.outcomes?.length?`<div class="text-xs">${tpl.routeNote?'<div class=route-note>'+h(tpl.routeNote)+'</div>已获批后登记 · ':'后续可登记 · '}${tpl.outcomes.map(id=>`<button class="btn btn--secondary btn--sm" data-act="record-outcome" data-tpl="${h(id)}">${h(TEMPLATE_MAP[id].shortName)}</button>`).join(' ')}</div>`:''}
-    <div class="exam-card__name">${h(exam.name)}</div>
-
     <div class="text-xs text-muted">
       ${exam.targetDate ? `${isDone?'考试日期':exam.dateEstimated ? '预计' : '定于'} ${h(fmtDueDate(exam.targetDate))}` : isDone?'考试日期未填':'尚未确定考试日期'}
-      ${win && !isDone ? ` · 常规 ${win.month} 月` : ''}
+      ${!isDone?` · ${h(tpl.when||'自行安排')}`:''}
+      ${!isDone&&tpl.id?`<details class="exam-info"><summary>考期与报名</summary>${h([...new Set([tpl.exam?.note,tpl.exam?.registrationNote,tpl.issuer].filter(Boolean))].join(' · '))}</details>`:''}
     </div>
 
     ${linked ? `<div class="text-xs text-muted" style="margin-top:4px">
@@ -73,7 +93,7 @@ function examCard(exam) {
     <div class="hstack hstack--tight exam-card__foot">
       <button class="btn btn--ghost btn--sm" data-act="advance" data-id="${h(exam.id)}">
         ${isDone ? ic('refresh', { size: 12 }) : ic('arrowRight', { size: 12 })}
-        ${tpl.examOnly&&exam.status==='registered'?'标记已考':nextLabel(exam.status)}
+        ${exam.status==='registered'&&tpl.subjects?'录入结果':nextLabel(exam.status)}
       </button>
       <span class="spacer"></span>
       <button class="btn btn--ghost btn--icon btn--sm" data-act="edit-exam" data-id="${h(exam.id)}"
@@ -108,21 +128,24 @@ function nextStatus(status) {
 
 /* ══ 渲染 ══ */
 
+let batch=0;
 function suggestionPanel(state){
- const suggestions=suggestExams(state);
+ const all=suggestExams(state)
+ if(batch>=all.length)batch=0
+ const suggestions=all.slice(batch,batch+6);
  return `      ${suggestions.length ? `
-        <div class="section__head" style="margin-top:var(--sp-6)">
-          <div class="section__title">顺着你的证件往下考</div>
-          <div class="section__desc">根据已登记的证件，这些通常是下一步</div>
+        <div class="section__head idea-head" style="margin-top:var(--sp-6)">
+          <div class="section__title">考试推荐</div>
+          <div class="section__desc">按持证情况、经历和兴趣推荐</div>${all.length>6?`<button class="btn btn--secondary" data-act="batch">${batch+6>=all.length?'返回首批':'换一批'}</button>`:''}
         </div>
-        <div class="stack-2">
-          ${suggestions.map((s) => `<div class="tpl-row">
-            <div class="tpl-row__main">
-              <div class="tpl-row__name">${h(s.tpl.examName||s.tpl.name)}</div>
-              <div class="tpl-row__meta">基于「${h(s.from.name)}」${s.win ? ` · 常规 ${s.win.month} 月考试` : ''}</div>
-            </div>
-            <button class="btn btn--ghost btn--sm" data-act="quick-add" data-tpl="${h(s.tpl.id)}"
-              data-link="${h(s.from.id)}">加入追踪</button>
+        <div class="idea-grid">
+          ${suggestions.map((s) => `<div class="idea-card">
+            <div class="idea-top"><span>${h(s.tpl.when||'按通知安排')}</span><b class="idea-${h(s.status)}">${h(CHECK_STATE[s.status].label)}</b></div>
+            <div class="tpl-row__name">${h(s.tpl.examName||s.tpl.name)}</div>
+            <div class="tpl-row__meta">${h(s.reasons.slice(0,2).join(" · "))}</div>
+            ${s.win?conflictHint(state.exams,{targetDate:toISODate(s.win.date),dateEstimated:true}):''}
+            <div class="idea-bottom"><small>${s.tpl.subjects?.length||0} 项考核</small><button class="btn btn--secondary btn--sm" data-act="quick-add" data-tpl="${h(s.tpl.id)}"
+              data-link="${h(s.from.id)}">＋ 加入追踪</button></div>
           </div>`).join('')}
         </div>` : ''}`
 }
@@ -224,56 +247,107 @@ export function render(ctx) {
   `;
 }
 
-/** 推荐下一步：从已有证件的 next 里找还没追踪的 */
-function suggestExams(state) {
-  const owned = new Set(state.certificates.filter((c) => !c.archived).map((c) => c.templateId));
-  const tracked = new Set(state.exams.filter(e=>!['failed','cancelled'].includes(e.status)).map(e=>e.templateId));
-  const out = [];
-  const seen = new Set();
-
-  for (const cert of state.certificates.filter((c) => !c.archived)) {
-    const tpl = TEMPLATE_MAP[cert.templateId];
-    if (!tpl) continue;
-    for (const nid of tpl.next || []) {
-      if(TEMPLATE_MAP[nid]?.documentOnly||nid==='caac-instructor'&&cert.level?.includes('教员等级'))continue;
-      const next = TEMPLATE_MAP[nid];
-      if (!next || owned.has(nid) || tracked.has(nid) || seen.has(nid)) continue;
-      seen.add(nid);
-      out.push({ tpl: next, from: cert, win: nextExamWindow(next) });
-    }
-  }
-
-  /* 没有直接后继的话，退而推荐同领域更高阶 */
-  if (!out.length) {
-    for (const cert of state.certificates.filter((c) => !c.archived)) {
-      if(['language','identity','academic'].includes(cert.domainId)||!TEMPLATE_MAP[cert.templateId])continue;
-      for (const t of advancedOptions(cert)) {
-        if (t.documentOnly || owned.has(t.id) || tracked.has(t.id) || seen.has(t.id)) continue;
-        seen.add(t.id);
-        out.push({ tpl: t, from: cert, win: nextExamWindow(t) });
-      }
-    }
-  }
-
-  return out;
+const career={
+ accounting:'acc-junior acc-intermediate cpa tax-agent',audit:'audit-jr audit-mid cpa',
+ tax:'tax-agent acc-junior cpa',finance:'econ-junior econ-intermediate fund-qual sec-qual',
+ admin:'office-wps mos-excel econ-junior civil-servant province-exam',hr:'hr-manager labour-coordinator econ-junior econ-intermediate',
+ law:'bar',medical:'asst-doctor doctor',nursing:'nurse nurse-title',pharmacy:'pharmacist',
+ construction:'jz2 jz1 zj2 zj1 jl',education:'te-primary te-junior te-senior tcsol',
+ it:'rk-junior rk-mid rk-network hcia',safety:'safe-mid fire1 fire-operator',fire:'fire1 fire-operator',
+ agri:'agronomist forest-eng plant-care',food:'food-safety-auditor food-inspector public-nutritionist',
+ sports:'social-sports-instructor fitness-trainer',drone:'caac-vlos caac-bvlos',
+ language:'catti3 catti2 ielts',public:'sw-asst sw-mid'
+}
+const explore={
+ language:'ielts toefl putonghua catti3',drone:'caac-vlos aopa',finance:'acc-junior audit-jr econ-junior',
+ construction:'jz2 zj2',agri:'tea-art horticulturist',medical:'pharmacist health-mgr',
+ education:'te-primary te-junior',it:'rk-junior ncre-2 hcia',safety:'fire-operator safe-mid',
+ law:'bar sw-asst civil-servant',driving:'license-c1 license-d air-ppl',
+ food:'public-nutritionist food-inspector',academic:'kaoyan-record',sports:'social-sports-instructor fitness-trainer'
+}
+export function suggestExams(state){
+ const certs=state.certificates.filter(c=>!c.archived)
+ const p={...state.profile,certificates:certs,exams:state.exams}
+ const skip=new Set([...certs,...state.exams.filter(e=>e.status!=='cancelled')].map(x=>x.templateId))
+ const ideas=new Map()
+ function offer(id,weight,reason,cert){
+   const tpl=TEMPLATE_MAP[id]
+   if(!tpl||tpl.documentOnly||skip.has(id))return
+   let item=ideas.get(id)
+   if(!item){
+     const status=checkEligibility(tpl,p).state
+     if(status==='fail'&&!cert)return
+     item={tpl,from:{id:'',name:reason},win:nextExamWindow(tpl),status,weight:0,reasons:[]}
+     ideas.set(id,item)
+   }
+   if(cert&&!item.from.id)item.from=cert
+   if(!item.reasons.includes(reason))item.reasons.push(reason)
+   item.weight=Math.max(item.weight,weight)
+ }
+ for(const c of certs)for(const id of TEMPLATE_MAP[c.templateId]?.next||[]){
+   if(id==='caac-instructor'&&c.level?.includes('教员等级'))continue
+   offer(id,100,c.name,c)
+ }
+ const now=today(),date=toISODate(now)
+ const jobs=(p.works||[]).filter(w=>!w.startOn||w.startOn<=date)
+ for(const field of new Set(jobs.map(w=>w.field))){
+   const years=workYearsIn(p,[field],now)
+   for(const id of career[field]?.split(' ')||[])offer(id,55+Math.min(years,10),workFieldName(field)+'工作经历'+(years?' '+years+' 年':''))
+ }
+ if(jobs.some(w=>w.auditPractice))for(const id of ['audit-jr','audit-mid'])offer(id,58,'审计相关实践')
+ const selected=state.exams.some(x=>['civil-servant','province-exam'].includes(x.templateId)&&x.status==='passed')
+ if(selected||jobs.some(w=>w.unitType==='国家机关'&&(!w.endOn||w.endOn>=date)))offer('public-selection',50,'公职考试或机关经历，需核实公务员登记与年限')
+ const grads=(p.educations||[]).filter(e=>['bachelor','master','doctor','associate'].includes(e.level))
+ if(grads.length&&!selected){
+   const recent=grads.some(e=>Math.abs(Number(e.graduateOn?.slice(0,4))-now.getFullYear())<=1)
+   for(const id of (recent?['civil-servant','province-exam','central-job','talent']:['civil-servant','province-exam']))offer(id,30,recent?'毕业年份相近，核对应届资格':'学历背景，核对岗位条件')
+ }
+ for(const domain of p.interests??p.domains??[]){
+   for(const id of explore[domain]?.split(' ')||[])offer(id,10,'感兴趣领域 · '+DOMAIN_MAP[domain].name)
+ }
+ const value=x=>x.weight+({ok:5,warn:0,unknown:-2,fail:-9}[x.status]||0)+Math.min(3,x.reasons.length-1)
+ return [...ideas.values()].sort((a,b)=>value(b)-value(a))
 }
 
 /* ══ 交互 ══ */
 
 export function mount({ root, app, render: rerender, store: s }) {
+  const focus=globalThis.sessionStorage?.getItem('ct.focusLanguage')
+  if(focus){
+    sessionStorage.removeItem('ct.focusLanguage')
+    app.query.showDone='1'
+    requestAnimationFrame(()=>{
+      rerender()
+      const card=[...root.querySelectorAll('[data-exam]')].find(x=>x.dataset.exam===focus)
+      card?.scrollIntoView({block:'center'})
+      card?.querySelector('.visa-routes')?.setAttribute('open','')
+    })
+  }
   store = s || store;
 
   root.querySelector('[data-manage]')?.addEventListener('click',()=>openBulk(store,'exams',[...root.querySelectorAll('.exam-card[data-exam]')].map(x=>x.dataset.exam)));
   root.addEventListener('click', async (e) => {
+    const subject=e.target.closest('[data-focus-paper]')
+    if(subject){
+      const item=store.state.exams.find(x=>x.id===subject.closest('[data-exam]').dataset.exam)
+      if(item)openExamDialog(item,null,Number(subject.dataset.focusPaper))
+      return
+    }
     const btn = e.target.closest('[data-act]');
     if (!btn) return;
     const act = btn.getAttribute('data-act');
+    if(act==='visa-from-language'){
+      const preset=visaPreset(e.target.closest('[data-act]'),store.state)
+      if(preset)renderCertEditor(null,preset)
+      return
+    }
 
     if (act === 'record-outcome') {
       const t=TEMPLATE_MAP[btn.dataset.tpl];
       if(t?.documentOnly)renderCertEditor(null,{templateId:t.id,domainId:t.domainId});
       return;
     }
+    if(act === 'batch'){batch+=6;rerender();document.querySelector('[data-act=batch]')?.scrollIntoView({block:'center'});return}
     if (act === 'new-exam') { openExamDialog(null); return; }
 
     if (act === 'toggle-done') {
@@ -295,10 +369,17 @@ export function mount({ root, app, render: rerender, store: s }) {
     const exam = store.state.exams.find((x) => x.id === id);
     if (!exam) return;
 
+    if(act === 'convert'){
+      const t=TEMPLATE_MAP[exam.templateId]
+      if(!t||t.examOnly||exam.resultCertId)return
+      if(await confirmDialog({title:'登记证件？',message:'将同步科目与成绩，取证日暂用考试日，可编辑。'}))store.addCertificate({level:exam.languageLevel||'',issuedOn:exam.targetDate||toISODate(today()),examDate:exam.targetDate,examScore:exam.score,sourceExamId:exam.id,subjects:exam.subjects,scoreSource:exam.scoreSource,rank:exam.rank,passed:true},t.id)
+      return
+    }
     if (act === 'advance') {
       if(['passed','completed','failed','cancelled'].includes(exam.status)){
         openExamDialog(null,{templateId:exam.templateId,linkedCertId:exam.linkedCertId});return
       }
+      if(exam.status==='registered'&&TEMPLATE_MAP[exam.templateId]?.subjects){openExamDialog(exam);return}
       const next = exam.status==='registered'&&TEMPLATE_MAP[exam.templateId]?.examOnly?'completed':nextStatus(exam.status);
       store.updateExam(id, { status: next, registered: next === 'registered' || next === 'passed' });
 
@@ -320,8 +401,8 @@ export function mount({ root, app, render: rerender, store: s }) {
                 name: tpl.name,
                 shortName: tpl.shortName,
                 issuer: tpl.issuer,
-                issuedOn: toISODate(today()),
-                templateId: tpl.id,sourceExamId:exam.id,examScore:exam.score,
+                issuedOn: exam.targetDate||toISODate(today()),
+                templateId: tpl.id,level:exam.languageLevel||'',sourceExamId:exam.id,examScore:exam.score,examDate:exam.targetDate,subjects:exam.subjects,rank:exam.rank,scoreSource:exam.scoreSource,
                 domainId: tpl.domainId,
                 kind: tpl.kind,
               },
@@ -356,10 +437,11 @@ export function mount({ root, app, render: rerender, store: s }) {
 
 /* ── 新增 / 编辑弹窗 ── */
 
-function openExamDialog(exam,preset) {
+function openExamDialog(exam,preset,focusPaper) {
   const ideas=suggestExams(store.state);
-  const first=ideas[0];
+  const first=ideas[batch]||ideas[0];
   if(!exam&&!preset&&first)preset={templateId:first.tpl.id,linkedCertId:first.from.id};
+  const files=[...(exam?.attachments||[])]
   const isEdit = Boolean(exam);
   const state = store.state;
 
@@ -370,11 +452,11 @@ function openExamDialog(exam,preset) {
 
   const grouped = [...new Set([...preferred,...Object.keys(DOMAIN_MAP)])]
     .filter((id) => DOMAIN_MAP[id])
-    .flatMap(id=>id==='language'?entryGroups(id):[{group:DOMAIN_MAP[id],templates:templatesByDomain(id)}])
+    .flatMap(id=>entryGroups(id))
     .map(({group,templates}) => {
       const list = templates.filter(t=>!t.documentOnly);
       if (!list.length) return '';
-      return `<optgroup label="${h(group.name)}">
+      return `<optgroup label="${h(group.name)}${group.en?' · '+h(group.en):''}">
         ${list.map((t) => `<option value="${h(t.id)}" ${(exam||preset)?.templateId === t.id ? 'selected' : ''}>
           ${h(t.examName||t.name)}</option>`).join('')}
       </optgroup>`;
@@ -404,6 +486,7 @@ function openExamDialog(exam,preset) {
           <label class="field span-2">
             <span class="field__label">或直接写考试名称</span>
             <input class="input" name="name" placeholder="留空则用目录里的名称">
+            ${DOMAINS.some(d=>d.userDefined)?`<select class="select" name="customDomain" aria-label="自定义考试领域"><option value="other">手动考试所属领域</option>${DOMAINS.filter(d=>d.userDefined).map(d=>`<option value="${d.id}">${h(d.name)}</option>`).join('')}</select>`:''}
           </label>`}
 
         <label class="field">
@@ -417,7 +500,7 @@ function openExamDialog(exam,preset) {
         <label class="field">
           <span class="field__label">目标 / 考试日期</span>
           <input class="input" type="date" name="targetDate" value="${exam?.targetDate || ''}">
-          <span class="field__hint">留空则按常规月份估算</span>
+          <span class="field__hint">参考日期暂用当月 15 日，请按通知核对</span><span data-clashes></span>
         </label>
 
         <label class="field span-2">
@@ -430,14 +513,14 @@ function openExamDialog(exam,preset) {
 
         <label class="field span-2">
           <span class="field__label">考试成绩</span><input class="input" name="score" value="${h(exam?.score||'')}" placeholder="分数或等级">
-        </label><label class="field span-2"><span class="field__label">备注</span>
+        </label><div class="span-2" data-score-slot>${scores(TEMPLATE_MAP[exam?.templateId||preset?.templateId],exam||{},false,true)}</div><div class="span-2">${paperInput("exam",files)}</div><label class="field span-2"><span class="field__label">备注</span>
           <textarea class="textarea" name="notes" rows="2" placeholder="备考资料、报名入口、费用…">${h(exam?.notes || '')}</textarea>
         </label>
       </div>
     </form>`,
     {
       title: isEdit ? '编辑考试计划' : '新增考试计划',
-      size: 'narrow',
+      size: 'wide',
       footer: `<button class="btn btn--secondary" data-close>取消</button>
                <button class="btn btn--primary" data-submit>${isEdit ? '保存' : '加入追踪'}</button>`,
       onMount(root, close) {
@@ -445,13 +528,36 @@ function openExamDialog(exam,preset) {
         const sel = root.querySelector('[name="templateId"]');
         const dateInput = root.querySelector('[name="targetDate"]');
 
-        let suggestedDate='';
+        let suggestedDate=exam?.dateEstimated?exam.targetDate:'';
+        const formEl=root.querySelector('#exam-form')
+        const warn=()=>{formEl.querySelector('[data-clashes]').innerHTML=conflictHint(store.state.exams,{id:exam?.id,targetDate:dateInput.value,dateEstimated:!!suggestedDate&&dateInput.value===suggestedDate})}
+        dateInput.addEventListener('input',warn);dateInput.addEventListener('change',()=>{suggestedDate='';warn()});warn()
+        const showPapers=()=>{const d=formEl.querySelector('.ct-results details');if(d)d.open=true}
+        showPapers()
+        if(Number.isInteger(focusPaper))requestAnimationFrame(()=>{
+          const field=formEl.querySelectorAll('[data-sub=score]')[focusPaper]
+          field?.focus({preventScroll:true});field?.closest('[data-paper-score]').scrollIntoView({block:'center'})
+        })
+        formEl.addEventListener('input',e=>{
+          if(!e.target.matches('[data-sub=score],[data-sub=status]')||!dateInput.value||dateInput.value===suggestedDate)return
+          const d=e.target.closest('[data-paper-score]').querySelector('[data-sub=date]')
+          if(!d.value){d.value=dateInput.value;d.dispatchEvent(new Event('input',{bubbles:true}))}
+        })
+        bindPapers(formEl,()=>({files,fill(values){
+          const filled=[]
+          const when=values.examDate||values.issuedOn
+          if(when&&(!dateInput.value||dateInput.value===suggestedDate)){
+            dateInput.value=when;dateInput.dispatchEvent(new Event('input',{bubbles:true}));suggestedDate='';filled.push('examDate')
+          }
+          fillResults(formEl,values)
+          return filled
+        }}))
         if(sel){
           const form=root.querySelector('#exam-form'),link=form.elements.linkedCertId;
           let autoLink=preset?.linkedCertId||'',initial=true;
           const fill=()=>{
             const tpl=TEMPLATE_MAP[sel.value],win=tpl&&nextExamWindow(tpl);
-            root.querySelector('#tpl-note')?.remove();
+            root.querySelector('#tpl-note')?.remove();root.querySelector('[data-score-slot]').innerHTML=scores(tpl,exam||{},false,true);showPapers();
             if(!(initial&&autoLink)&&(!link.value||link.value===autoLink)){
               autoLink=ideas.find(x=>x.tpl.id===sel.value)?.from.id||'';
               link.value=autoLink
@@ -461,9 +567,9 @@ function openExamDialog(exam,preset) {
               suggestedDate=win&&!form.elements.score.value?toISODate(win.date):'';
               dateInput.value=suggestedDate;dateInput.dispatchEvent(new Event('input',{bubbles:true}))
             }
-            if(tpl?.exam?.note){
+            if(tpl?.when){
               const el=document.createElement('div');el.id='tpl-note';el.className='notice notice--muted';
-              el.textContent=[tpl.exam.note,tpl.exam.registrationNote].filter(Boolean).join(' · ');form.append(el)
+              el.textContent=[tpl.when,tpl.exam.note,tpl.exam.registrationNote].filter(Boolean).join(' · ');form.append(el)
             }
           };
           sel.addEventListener('change',fill);
@@ -478,20 +584,25 @@ function openExamDialog(exam,preset) {
           const form = root.querySelector('#exam-form');
           if (!form.reportValidity()) return;
           const fd = new FormData(form);
-          const tplId = String(fd.get('templateId') || '');
+          const tplId = exam?.templateId||String(fd.get('templateId') || '');
           const tpl = TEMPLATE_MAP[tplId];
           const payload = {
-            score:String(fd.get('score')||'').trim(),
+            attachments:files,...readScores(form),score:String(fd.get('score')||'').trim(),
             status: fd.get('status'),
             targetDate: fd.get('targetDate') || '',
             linkedCertId: fd.get('linkedCertId') || null,
             notes: String(fd.get('notes') || '').trim(),
           };
 
-          if(payload.score&&suggestedDate&&payload.targetDate===suggestedDate)payload.targetDate='';
-          if(payload.score&&['idea','preparing','registered'].includes(payload.status))payload.status='completed';
+          if((payload.score||payload.passed)&&suggestedDate&&payload.targetDate===suggestedDate)payload.targetDate='';
+          if(payload.passed)payload.status='passed';
+          else if(exam?.passed&&payload.status==='passed')payload.status='completed';
+          if(!payload.targetDate&&payload.subjects?.length&&(payload.passed||['passed','failed','completed'].includes(payload.status)))payload.targetDate=payload.subjects.map(x=>x.date).filter(Boolean).sort().pop()||'';
+          if(payload.score&&['idea','preparing','registered'].includes(payload.status)&&(!tpl?.subjects||tpl.examOnly||!payload.subjects.some(r=>r.score||r.status!=='自动')))payload.status='completed';
+          if(exam?.autoPassed&&!payload.passed&&payload.status==='completed')payload.status='preparing'
+          if(payload.passed&&tpl&&!tpl.examOnly&&!exam?.resultCertId)toast('全科通过，已关联证件，请核对取证信息',{type:'ok'})
           if (isEdit) {
-            if(exam.targetDate!==payload.targetDate)payload.dateEstimated=false;
+            payload.dateEstimated=!!suggestedDate&&suggestedDate===payload.targetDate;
             const name = String(fd.get('name') || '').trim();
             if (name) payload.name = name;
             store.updateExam(exam.id, payload);
@@ -506,7 +617,7 @@ function openExamDialog(exam,preset) {
               toast('请选择证种，或填写考试名称', { type: 'err' });
               return;
             }
-            store.addExam({ ...payload, name });
+            store.addExam({ ...payload, name,domainId:fd.get('customDomain')||'other' });
           } else {
             payload.dateEstimated=!!suggestedDate&&payload.targetDate===suggestedDate;
             const name = String(fd.get('name') || '').trim();

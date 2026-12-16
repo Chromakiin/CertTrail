@@ -1,3 +1,5 @@
+import {TEMPLATE_MAP} from '../seed.js'
+import {scores,readScores,detailScores} from '../results.js'
 import {nationalityFields,readCitizenship} from '../nationality.js';
 import {adjacent,eduExtras,partTime,jobFields,refreshEdu,jobStart} from '../history.js';
 import {schoolInput,schoolTags,bindSchools} from '../schools.js';
@@ -14,15 +16,16 @@ import {
   EDUCATION_LEVELS, EDUCATION_MAP, educationName, educationSummary,
   ENTRANCE_MAP, entranceOptionsFor, entranceSummary,
   WORK_FIELDS, workFieldName, workSummary,
-  JOURNAL_TYPES, journalShort, MAJOR_SUGGESTIONS,
+  JOURNAL_TYPES, journalShort, majorList,
   ageOn, ageSummary, highestEducation, totalWorkYears, workYearsIn,
   paperStats, totalPapers, profileCompleteness,
   validateEducations, validateWorks,
   makeEducation, makeWork, makePaper,
   ENTRANCE_EXAMS, WORK_FIELD_MAP,
 } from '../profile.js';
+import {openResume} from "../resume.js"
 import { checkEligibility, CHECK_STATE } from '../eligibility.js';
-import { CERT_TEMPLATES } from '../seed.js';
+import { CERT_TEMPLATES, DOMAINS } from '../seed.js';
 import { ic, h, modal, toast, confirmDialog, emptyState, selectField, field, readForm } from '../ui.js';
 import { icon } from '../icons.js';
 import { today, toISODate } from '../utils.js';
@@ -42,11 +45,11 @@ function educationFormHtml(edu) {
         ${selectField({ label: '入学方式', name: 'entranceExam', options: entranceOpts, value: e.entranceExam || 'none' })}
         ${schoolInput(e.school)}
         ${field({ label: '专业', name: 'major', value: e.major || '', placeholder: '如：临床医学 / 会计学', attrs: `list="major-list"` })}
-        <datalist id="major-list">${MAJOR_SUGGESTIONS.map((m) => `<option value="${h(m)}"></option>`).join('')}</datalist>
+        <datalist id="major-list">${majorList}</datalist>
         ${field({ label: '入学时间', name: 'startOn', type: 'date', value: e.startOn || '' })}
         ${field({ label: '毕业时间', name: 'graduateOn', type: 'date', value: e.graduateOn || '' })}
         ${field({ label: '入学考试时间', name: 'entranceExamOn', type: 'date', value: e.entranceExamOn || '' })}
-        ${field({ label: '入学成绩 / 位次（选填）', name: 'entranceScore', value: e.entranceScore || '', placeholder: '如：620 分 / 全省 12000 名' })}
+        ${field({ label: '入学总分（选填）', name: 'entranceScore', value: e.entranceScore || '', placeholder: '如 620' })}${scores(TEMPLATE_MAP[(e.entranceExam||'')+'-record'],e,true)}
       </div>
       <label class="check-row">
         <input type="checkbox" name="fullTime" ${e.fullTime !== false ? 'checked' : ''}>
@@ -116,7 +119,7 @@ function openEducationDialog(edu, onDone, seed={level:'bachelor',entranceExam:'g
       refreshEdu(form,store.state.profile.birthDate);
       form.addEventListener('change',ev=>{
         if(ev.target.type==='date')ev.target.dataset.manual='1';
-        if(['level','entranceExam'].includes(ev.target.name))refreshEdu(form,store.state.profile.birthDate,ev.target.name==='level',true)
+        refreshEdu(form,store.state.profile.birthDate,ev.target.name==='level',ev.target.name==='entranceExam')
       });
       const listEl = root.querySelector('[data-paper-list]');
       root.querySelector('[data-paper-add]')?.addEventListener('click', () => {
@@ -139,7 +142,7 @@ function openEducationDialog(edu, onDone, seed={level:'bachelor',entranceExam:'g
         })).filter((p) => p.title || p.journal !== 'other');
 
         const payload = {
-          role:data.role,degree:data.degree,diploma:data.diploma,vocational:data.vocational,level: data.level,
+          studyYears:data.studyYears,degreeType:data.degreeType,...readScores(root.querySelector('#edu-form')),role:data.role,degree:data.degree,diploma:data.diploma,vocational:data.vocational,level: data.level,
           school: data.school || '',
           major: data.major || '',
           startOn: data.startOn || '',
@@ -217,7 +220,7 @@ function eduCard(edu, warns) {
           ${examName ? `<span class="chip chip--tiny">${h(examName)}${edu.entranceExamOn ? ` ${h(String(edu.entranceExamOn).slice(0, 7))}` : ''}</span>` : ''}
           ${edu.school ? `<span class="chip chip--tiny">${h(edu.school)}</span>${schoolTags(edu.school)}` : ''}
           ${edu.fullTime === false ? `<span class="chip chip--tiny">非全日制</span>` : ''}
-          ${edu.entranceScore ? `<span class="chip chip--tiny">${h(edu.entranceScore)}</span>` : ''}
+          ${detailScores({...edu,rank:null})}${edu.entranceScore ? `<span class="chip chip--tiny">${h(edu.entranceScore)}</span>` : ''}
         </div>
       </div>
       <div class="profile-card__actions">
@@ -241,6 +244,8 @@ function workCard(work, warns) {
       <div>
         <div class="profile-card__title">${icon('briefcase', { size: 15 })} ${h(work.employment||(work.partTime?'兼职':'全职'))} · ${work.agency?h(work.agency)+' → ':''}${h(workFieldName(work.field))}${work.org ? ` · ${h(work.org)}` : ''}</div>
         <div class="profile-card__meta">
+          ${work.unitType?`<span class="chip chip--tiny">${h(work.unitType)}</span>`:''}
+          ${work.auditPractice?'<span class="chip chip--tiny">有审计实践</span>':''}
           ${work.title ? `<span class="chip chip--tiny">${h(work.title)}</span>` : ''}
           <span class="chip chip--tiny">${h(work.startOn || '?')} → ${h(work.endOn || '至今')}</span>
         </div>
@@ -257,7 +262,7 @@ function workCard(work, warns) {
 /** 资格体检：按状态统计 + 列出不符合 / 缺资料的证种 */
 function eligibilityPanel(profile) {
   const rows = CERT_TEMPLATES
-    .filter((t) => t.requires)
+    .filter((t) => t.requires&&!t.documentOnly)
     .map((t) => ({ t, r: checkEligibility(t, profile) }));
 
   const counts = { ok: 0, warn: 0, fail: 0, unknown: 0 };
@@ -266,26 +271,36 @@ function eligibilityPanel(profile) {
   const attention=rows.filter(({r})=>r.state!=='none')
     .sort((a,b)=>CHECK_STATE[a.r.state].order-CHECK_STATE[b.r.state].order);
 
+  const interest=new Set(profile.domains||[])
+  const sections=DOMAINS.map(domain=>{
+    const items=attention.filter(x=>x.t.domainId===domain.id)
+    if(!items.length)return null
+    const failed=items.filter(x=>x.r.state==='fail').length
+    return {primary:interest.has(domain.id),html:`<details class="check-group" data-check-section="${h(domain.id)}">
+      <summary>${h(domain.name)}<small data-check-count>${items.length} 项</small></summary>
+      <div class="stack-2">${show(items.filter(x=>x.r.state!=='fail'))}
+       ${failed?`<details class="check-fails" data-check-section="fail:${h(domain.id)}"><summary>不符合条件 <small data-fail-count>${failed} 项</small></summary>${show(items.filter(x=>x.r.state==='fail'))}</details>`:''}</div></details>`}
+    function show(items){return `${items.map(({t,r})=>`<details class="elig-row" data-check-state="${r.state}" data-check-id="${t.id}" data-check-text="${h([domain.name,t.name,t.shortName,...t.aliases||[]].join(' ').toLowerCase())}" ><summary><span class="badge badge--${CHECK_STATE[r.state].tone}">${h(CHECK_STATE[r.state].label)}</span> <b class="elig-row__name">${h(t.name)}</b> <small>+${r.checks.length} 条</small></summary>
+ <div class="elig-row__detail">${h(r.summary)}${r.checks.map(c=>`<p>${h(c.label)} · 需 ${h(c.need)} · 现有 ${h(c.have)}</p>`).join('')}</div></details>`).join('')}`}
+  }).filter(Boolean)
+  const more=sections.filter(x=>!x.primary)
   return `<section class="profile-section">
     <div class="section__head">
       <div class="section__title">资格体检</div>
-      <div class="section__desc">按当前档案，对目录里带报考门槛的 ${rows.length} 个证种逐一比对</div>
+      <div class="section__desc">共 ${rows.length} 项 · ${rows.filter(x=>x.t.requires.manual).length} 项需查公告。符合仅代表已登记条件通过初筛。</div>
     </div>
+    <input class="input" type="search" aria-label="搜索资格体检" data-check-query placeholder="查证种或简称，如审计、CPA">
     <div class="elig-stat">
       ${Object.entries(CHECK_STATE).filter(([k]) => k in counts && k !== 'none').map(([k, meta]) => `
-        <div class="elig-stat__item elig-stat__item--${meta.tone}">
+        <button data-filter-check="${k}" aria-pressed="false" class="elig-stat__item elig-stat__item--${meta.tone}">
           <b>${counts[k] || 0}</b><span>${h(meta.label)}</span>
-        </div>`).join('')}
+        </button>`).join('')}
     </div>
-    ${attention.length ? `<div class="stack-2">
-      ${attention.map(({ t, r },i) => `${i===8?'<details class="fold"><summary>展开其余 '+(attention.length-8)+' 项</summary><div class="stack-2">':''}<div class="elig-row">
-        <span class="badge badge--${CHECK_STATE[r.state]?.tone || 'muted'}">${h(CHECK_STATE[r.state]?.label || r.state)}</span>
-        <div class="elig-row__main">
-          <div class="elig-row__name">${h(t.name)}</div>
-          <div class="elig-row__detail">${h(r.summary)}${r.checks.filter((c) => c.state === 'fail' || c.state === 'unknown').map((c) => ` · ${h(c.label)}：需${h(c.need)}，现有${h(c.have)}`).join('')}</div>
-        </div>
-      </div>`).join('')}
-    ${attention.length>8?'</div></details>':''}</div>` : emptyState({ art: 'award', title: '全部符合或无需确认', text: '档案已覆盖目录中所有带门槛的证种。' })}
+    <small data-check-empty hidden>没有匹配项，请更换关键词或再次点击当前筛选。</small>
+    <div class="stack-2">
+      ${sections.filter(x=>x.primary).map(x=>x.html).join('')}
+      ${more.length?`<details class="check-more" data-check-section="more:"><summary>更多领域 <small>${more.length} 个</small></summary>${more.map(x=>x.html).join('')}</details>`:''}
+    </div>
   </section>`;
 }
 
@@ -359,13 +374,61 @@ export function render(ctx) {
           })}
     </div>
 
-    ${eligibilityPanel(profile)}
+    <section class="cv-banner"><div><h2>个人简历</h2><p>从学历、工作经历和证书生成简历，可自行选择内容，导出 Word 或 PDF。</p></div>
+    <button class="btn" data-resume>${ic('file',{size:17})}一键生成简历</button></section>
+    ${eligibilityPanel({...profile,certificates:state.certificates,exams:state.exams})}
   `;
 }
 
 /* ══ 交互 ══ */
 
 export function mount({ root, store: s, render: rerender }) {
+ root.querySelector('[data-resume]')?.addEventListener('click',()=>openResume(s.state))
+ const buttons=root.querySelectorAll('[data-filter-check]')
+ const query=root.querySelector('[data-check-query]')
+ let filter=''
+ const memoryKey='ct.checks.'+s.person
+ const expanded=new Set()
+ if(!s.demo)try{
+   const saved=JSON.parse(localStorage.getItem(memoryKey))
+   if(Array.isArray(saved))saved.forEach(id=>expanded.add(id))
+ }catch{}
+ for(const group of root.querySelectorAll('[data-check-section]')){
+   const id=group.dataset.checkSection
+   group.open=expanded.has(id)
+   group.ontoggle=()=>{
+     if(!group.isConnected||group.open===expanded.has(id))return
+     if(group.open)expanded.add(id)
+     else expanded.delete(id)
+     if(!s.demo)try{localStorage.setItem(memoryKey,JSON.stringify([...expanded]))}catch{toast('无法保存展开状态')}
+   }
+ }
+ function refreshChecks(){
+   const term=query.value.trim().toLowerCase()
+   const counts={};let visible=0
+   for(const x of root.querySelectorAll('[data-check-state]')){
+     const match=x.dataset.checkText.includes(term),key=x.dataset.checkState
+     if(match)counts[key]=(counts[key]||0)+1
+     x.hidden=!match||!!filter&&filter!==key
+     if(!x.hidden)visible++
+   }
+   for(const x of buttons){
+     x.setAttribute('aria-pressed',String(x.dataset.filterCheck===filter))
+     x.querySelector('b').textContent=counts[x.dataset.filterCheck]||0
+   }
+   for(const group of root.querySelectorAll('.check-group,.check-fails,.check-more')){
+     const n=group.querySelectorAll('[data-check-state]:not([hidden])').length
+     group.hidden=!n
+     const count=group.querySelector(':scope > summary small')
+     if(count)count.textContent=group.matches('.check-more')?[...group.querySelectorAll('.check-group')].filter(x=>x.querySelector('[data-check-state]:not([hidden])')).length+' 个':n+' 项'
+   }
+   root.querySelector('[data-check-empty]').hidden=visible>0
+ }
+ query?.addEventListener('input',refreshChecks)
+ for(const b of buttons)b.onclick=()=>{
+   filter=filter===b.dataset.filterCheck?'':b.dataset.filterCheck
+   refreshChecks()
+ }
   store = s || store;
 
   root.addEventListener('click', async (e) => {

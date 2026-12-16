@@ -39,6 +39,8 @@ const EXPECTED_DOMAINS = [
   ['construction', '建工类'],
   ['agri', '农林类'],
   ['food', '食品类'],
+  ['workplace','人力资源与办公'],
+  ['quality', '认证认可与产品合规'],
   ['medical', '医药类'],
   ['education', '教育类'],
   ['it', '信息技术类'],

@@ -141,7 +141,7 @@ export function render(ctx) {
   store = ctx.store;
   navigateFn = ctx.navigate;
   const { state, app } = ctx;
-  const profile = state.profile || {};
+  const profile = {...state.profile,certificates:state.certificates,exams:state.exams};
 
   const activeDomain = app.query.domain && DOMAIN_MAP[app.query.domain]
     ? app.query.domain
@@ -153,7 +153,7 @@ export function render(ctx) {
   const onlyEligible = app.query.onlyEligible === '1';
   const openKeys = new Set(String(app.query.open || '').split(',').filter(Boolean));
 
-  const eligibleFilter = (t) => !onlyEligible || ['ok', 'none'].includes(checkEligibility(t, profile).state);
+  const eligibleFilter = (t) => !onlyEligible || checkEligibility(t, profile).state==='ok';
   const row = (t) => tplRow(t, owned, tracked, profile);
 
   /* 搜索模式：全目录扁平列表 */
@@ -191,18 +191,26 @@ export function render(ctx) {
   /* 领域详情：所有领域都按二级分组（语言类同样按语种分组） */
   if (activeDomain) {
     const domain = DOMAIN_MAP[activeDomain];
+    if(domain.userDefined){
+      const docs=state.certificates.filter(c=>!c.archived&&c.domainId===domain.id)
+      const plans=state.exams.filter(e=>e.domainId===domain.id)
+      return `<div class="section__head"><button class="btn btn--ghost" data-act="all-domains">返回全部领域</button><h2>${h(domain.name)}</h2></div>
+      <button class="btn btn--primary" data-act="new-manual">＋ 手动建档</button>
+      <h3>我的证件 · ${docs.length}</h3>${docs.map(c=>`<a class="tpl-row" href="#/certs/${encodeURIComponent(c.id)}">${h(c.name)}</a>`).join('')}
+      <h3>考试追踪 · ${plans.length}</h3>${plans.map(e=>`<a class="tpl-row" href="#/exams">${h(e.name)}</a>`).join('')}`
+    }
     const groups = entryGroups(activeDomain,profile.nationality)
       .map(({ group, templates }) => ({
         group,
         list: templates
           .filter(eligibleFilter)
-          .sort((a, b) => ['identity','language'].includes(activeDomain)?0:(a.stage || 0) - (b.stage || 0) || a.name.localeCompare(b.name, 'zh-Hans-CN')),
+          ,
       }))
       .filter((x) => x.list.length);
 
     const allList = templatesByDomain(activeDomain);
     const mineCount = allList.filter((t) => owned.has(t.id)).length;
-    const eligibleCount = allList.filter((t) => ['ok', 'none'].includes(checkEligibility(t, profile).state)).length;
+    const eligibleCount = allList.filter((t) => checkEligibility(t, profile).state==='ok').length;
     const totalShown = groups.reduce((n, x) => n + x.list.length, 0);
 
     if (!groups.length) {
@@ -258,7 +266,7 @@ export function render(ctx) {
   /* 领域网格 */
   const selected = new Set(state.profile.domains.filter((id) => DOMAIN_MAP[id]));
   const tiles = DOMAINS.map((d) => {
-    const list = templatesByDomain(d.id);
+    const list = d.userDefined?state.certificates.filter(x=>x.domainId===d.id&&!x.archived):templatesByDomain(d.id);
     const mine = list.filter((t) => owned.has(t.id)).length;
     const tracking = list.filter((t) => tracked.has(t.id)).length;
     const isOn = selected.has(d.id);

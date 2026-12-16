@@ -33,11 +33,10 @@ const zju={school:'浙江大学',major:'食品科学与工程专业',level:'bach
 assert.equal(educationLevel(zju,'ba-award'),'全日制 · 工学 · 浙江大学 食品科学与工程专业');
 assert.equal(educationLevel({...zju,school:'其他高校'},'ba-award'),'全日制 · 其他高校 食品科学与工程专业');
 assert.equal(mergeEducationLevel('全日制 · 农学 · 原院校','全日制 · 工学 · 原院校','非全日制 · 工学 · 新院校'),'非全日制 · 农学 · 新院校');
-const ja=englishGroups.find(g=>g.templates.some(t=>t.id==='jlpt-n1')).templates;
-assert.deepEqual(ja.map(t=>t.shortName),['JLPT N1','JLPT N2','JLPT N3','JLPT N4','JLPT N5']);
-for(let i=1;i<ja.length;i++)assert.ok(ja[i].next.includes(ja[i-1].id));
-const es=englishGroups.find(g=>g.templates.some(t=>t.id==='dele')).templates;
-assert.deepEqual(es.slice(0,6).map(t=>t.shortName),['DELE A1','DELE A2','DELE B1','DELE B2','DELE C1','DELE C2']);
+const ja=englishGroups.find(g=>g.group.id==='ja').templates
+assert.equal(ja.length,1)
+assert.deepEqual(ja[0].levels,['N5','N4','N3','N2','N1'])
+assert.deepEqual(englishGroups.find(g=>g.group.id==='es').templates[0].levels,['A1','A2','B1','B2','C1','C2'])
 store.persist=()=>{};
 const birth='1999-08-31';
 const original={birthDate:birth,level:'bachelor',entranceExam:'gaokao'};
@@ -130,8 +129,8 @@ assert.equal(e1.linkedCertId,null);
 store.undo();
 assert.equal(store.state.exams.at(-1).linkedCertId,sg.id);
 console.log('飞行、证件维护周期、通行指数与批量撤销验证通过');
-const newPlan=store.addExam({templateId:'dele-b1',status:'preparing'});
-const result=store.addCertificate({issuedOn:'2023-08-01',examScore:'85',examDate:'2023-03-05'},'dele-b1');
+const newPlan=store.addExam({templateId:'dele',status:'preparing'});
+const result=store.addCertificate({issuedOn:'2023-08-01',examScore:'85',examDate:'2023-03-05'},'dele');
 assert.equal(newPlan.score,'85');assert.equal(newPlan.status,'completed');
 store.updateCertificate(result.id,{examScore:'87',examDate:'2023-03-06'});
 assert.equal(store.state.exams.filter(x=>x.resultCertId===result.id).length,1);

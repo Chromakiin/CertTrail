@@ -1,6 +1,9 @@
 package io.github.chromakiin.certtrail;
 
-import android.app.Activity;
+import android.app.*;
+import android.content.*;
+import java.time.*;
+import org.json.JSONObject;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.*;
@@ -25,6 +28,7 @@ public final class MainActivity extends Activity {
 
     public void onCreate(Bundle state) {
         super.onCreate(state);
+        calendar=new TrailCalendar(this,io);
         FrameLayout frame=new FrameLayout(this);
         frame.setBackgroundColor(0xfff6f5f1);
         web=new WebView(this);
@@ -130,7 +134,120 @@ public final class MainActivity extends Activity {
     }
 
     /** Only supports exporting bytes to a location confirmed by the user. */
+    public static class Alerts extends BroadcastReceiver {
+        public void onReceive(Context c,Intent intent){ refresh(c); }
+        static boolean allowed(Context c){
+            NotificationManager nm=c.getSystemService(NotificationManager.class);
+            NotificationChannel ch=nm.getNotificationChannel("dates");
+            return nm.areNotificationsEnabled() && (ch==null||ch.getImportance()!=0);
+        }
+        static void refresh(Context c){
+            AlarmManager am=c.getSystemService(AlarmManager.class);
+            PendingIntent pi=PendingIntent.getBroadcast(c,0,new Intent(c,Alerts.class),PendingIntent.FLAG_IMMUTABLE);
+            SharedPreferences prefs=c.getSharedPreferences("dates",0);
+            TreeSet<LocalDate> days=new TreeSet<>();
+            LocalDate today=LocalDate.now();
+            for(Map.Entry<String,?> entry:prefs.getAll().entrySet()){
+                if(entry.getKey().equals("sent"))continue;
+                try{
+                    Iterator<String> keys=new JSONObject((String)entry.getValue()).keys();
+                    while(keys.hasNext()){
+                        LocalDate d=LocalDate.parse(keys.next());
+                        if(!d.isBefore(today)&&!d.toString().equals(prefs.getString("sent","")))days.add(d);
+                    }
+                }catch(Exception ignored){}
+            }
+            am.cancel(pi);
+            for(LocalDate d:days){
+                long time=d.atTime(9,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();
+                if(time>System.currentTimeMillis()){
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP,time,pi);
+                    break;
+                }
+                if(!allowed(c))continue;
+                NotificationManager nm=c.getSystemService(NotificationManager.class);
+                nm.createNotificationChannel(new NotificationChannel("dates","证件到期与考试",NotificationManager.IMPORTANCE_DEFAULT));
+                PendingIntent open=PendingIntent.getActivity(c,1,new Intent(c,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP|Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_IMMUTABLE);
+                try{
+                    nm.notify(501,new Notification.Builder(c,"dates").setSmallIcon(android.R.drawable.ic_popup_reminder)
+                      .setContentTitle("证迹 · 日期提醒").setContentText("有证件到期或考试临近，请查看各档案的维护计划和考试追踪。")
+                      .setContentIntent(open).setAutoCancel(true).build());
+                    prefs.edit().putString("sent",today.toString()).apply();
+                }catch(SecurityException ignored){}
+            }
+        }
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] names,int[] results){
+        super.onRequestPermissionsResult(code,names,results);
+        if(code==52){calendar.permission();return;}
+        Alerts.refresh(this);
+        web.evaluateJavascript("window.dispatchEvent(new Event('ct-permission'))",null);
+    }
+    @Override protected void onResume(){super.onResume(); Alerts.refresh(this);}
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        setIntent(intent);
+        web.evaluateJavascript("window.dispatchEvent(new Event('ct-received'))",null);
+    }
+    private TrailCalendar calendar;
+    void calendarChanged(String message){
+        runOnUiThread(()->{
+            if(isDestroyed()||isFinishing())return;
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent('ct-calendar',{detail:"+JSONObject.quote(message)+"}))",null);
+        });
+    }
     public final class Exporter {
+        @JavascriptInterface public boolean calendarActive(String id){return calendar.active(id);}
+        @JavascriptInterface public String calendarStatus(String id){return calendar.status(id);}
+        @JavascriptInterface public void calendarToggle(String id){runOnUiThread(()->calendar.toggle(id));}
+        @JavascriptInterface public void calendarSync(String id,String json){calendar.sync(id,json,false);}
+        @JavascriptInterface public void calendarRemove(String id){calendar.sync(id,"[]",true);}
+        private volatile Uri incoming;
+        @JavascriptInterface public boolean received(){
+            Intent intent=getIntent();
+            if(intent==null)return false;
+            try{
+                Uri u=Intent.ACTION_SEND.equals(intent.getAction())?intent.getParcelableExtra(Intent.EXTRA_STREAM):
+                    Intent.ACTION_VIEW.equals(intent.getAction())?intent.getData():null;
+                if(u==null||!"content".equals(u.getScheme()))return false;
+                incoming=u;
+                setIntent(new Intent());
+                return true;
+            }catch(Exception ex){return false;}
+        }
+        @JavascriptInterface public void readBackup(){
+            Uri uri=incoming;
+            incoming=null;
+            if(uri==null)return;
+            io.execute(()->{
+                try(InputStream in=getContentResolver().openInputStream(uri)){
+                    if(in==null)throw new IOException();
+                    byte[] buf=new byte[49152];
+                    int n,total=0;
+                    while((n=in.read(buf))!=-1){
+                        if((total+=n)>67108864)throw new IOException();
+                        String script="window.ctPart('"+Base64.encodeToString(buf,0,n,Base64.NO_WRAP)+"')";
+                        runOnUiThread(()->web.evaluateJavascript(script,null));
+                    }
+                    runOnUiThread(()->web.evaluateJavascript("window.ctPart(null)",null));
+                }catch(Exception ex){
+                    runOnUiThread(()->web.evaluateJavascript("window.ctPart(false)",null));
+                }
+            });
+        }
+        @JavascriptInterface public boolean allowed(){return Alerts.allowed(MainActivity.this);}
+        @JavascriptInterface public void askNotifications(){
+            if(Build.VERSION.SDK_INT>=33&&!allowed())runOnUiThread(()->requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"},51));
+        }
+        @JavascriptInterface public void schedule(String id,String json){
+            if(!id.matches("main|person_[a-zA-Z0-9_-]+"))return;
+            runOnUiThread(()->{
+                SharedPreferences.Editor edit=getSharedPreferences("dates",0).edit();
+                if(json.equals("{}"))edit.remove(id);else edit.putString(id,json);
+                edit.apply();
+                Alerts.refresh(MainActivity.this);
+            });
+        }
         private File file;
         private OutputStream stream;
         @JavascriptInterface public void exit(){runOnUiThread(()->finish());}

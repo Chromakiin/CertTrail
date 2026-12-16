@@ -1,3 +1,6 @@
+import {recordSummary} from '../records.js'
+import {detailScores} from '../results.js'
+import {obligations,bindObligations} from '../obligations.js'
 import {flightPanel,bindFlight} from './flight.js';
 import {previewPaper} from '../papers.js';
 import {instructorExpiry} from '../model.js';
@@ -19,6 +22,7 @@ import { progressRing } from '../charts.js';
 import { fmtDate, parseDate, toISODate, today, formatBytes, daysFromToday } from '../utils.js';
 
 import { expiryByStage, stageLabel } from '../identity.js';
+import {visaPanel,visaPreset} from '../records.js'
 import { renderCertEditor } from './editor.js';
 
 /* ── 小工具 ── */
@@ -57,7 +61,7 @@ function headerHTML(cert, tpl, domain, st) {
           ${stateBadge(st)}
           ${cert.archived ? '<span class="badge badge--muted">已归档</span>' : ''}
         </div>
-        <h1 class="detail-head__title">${h(cert.name)}</h1>
+        ${cert.pendingExam?'<div class="notice">按通过的科目生成，尚未确认发证。请编辑核对取证日和编号后保存。</div>':''}<h1 class="detail-head__title">${h(cert.name)}</h1>
         <div class="detail-head__sub">
           <span>${h(cert.issuer || '—')}</span>
           ${cert.number ? `<span>· 编号 ${h(cert.number)}</span>` : ''}
@@ -325,13 +329,19 @@ function identityLinks(cert,tpl){
  const children=docs.filter(c=>c.parentDocumentId===cert.id);
  const add=id=>`<button type="button" class="btn btn--secondary btn--sm" data-act="add-from-tpl" data-tpl="${h(id)}">＋ ${h(TEMPLATE_MAP[id].name)}</button>`;
  const link=c=>`<a class="link" href="#/certs/${encodeURIComponent(c.id)}">${h(c.name)} ${h(c.level||'')}${c.expiresOn?' · '+h(c.expiresOn)+' 到期':''}</a>`;
+ if(tpl.proofId||tpl.proofFor)return `<section class="card card--pad stack-2"><strong>${tpl.proofId?'成绩附件':'从业登记'}</strong><p class="field__hint">${h(tpl.tips)}</p>${(cert.subjectDeadlines||[]).map(x=>`<small>${h(x.name)} · ${x.date?h(x.date)+' 复核':parent?'登记期间有效':'按原成绩核对'}</small>`).join('')}${cert.employer?h(cert.employer):''}${cert.registrationEnd?' · 已结束 '+h(cert.registrationEnd):''}${tpl.proofId?children.map(link).join('')+add(tpl.proofId):parent?link(parent):add(tpl.proofFor)}</section>`
  if(tpl.isPassport)return `<section class="card card--pad stack-2"><strong>签证 · ${children.length}</strong>${children.map(link).join('')}<div class="hstack wrap">${add('visa')}${add('cn-visa')}</div></section>`;
  if(tpl.privateChild)return `<details class="card card--pad"><summary>自定义</summary><div class="stack-2">${children.map(link).join('')}${add(tpl.privateChild)}</div></details>`;
+ if(tpl.isVisa&&cert.languageEvidence){
+   const proof=docs.find(x=>x.id===cert.languageEvidence)
+   const exam=store.state.exams.find(e=>e.id===cert.languageEvidence)
+   return `<section class="card card--pad stack-2"><strong>所属护照</strong>${parent?link(parent):'暂未关联'}<strong>语言材料</strong>${proof?link(proof):exam?`<a class="link" href="#/exams" data-act="show-language-exam" data-source="${h(exam.id)}">${h(exam.name)}</a>`:'请重新关联'}</section>`
+ }
  if(tpl.relatedTo||tpl.isVisa)return `<section class="card card--pad">${tpl.isVisa?'所属护照':'关联证明'}　${parent?link(parent):'未关联，可在编辑中选择'}</section>`;
  if(tpl.country){
    const peer=tpl.id.startsWith('pr-')?tpl.id.replace('pr-','citizen-'):tpl.id.replace('citizen-','pr-');
    const related=docs.find(c=>c.templateId===peer);
-   return `<section class="card card--pad stack-2"><strong>${h(tpl.country)} · 永居与国籍</strong><p class="field__hint">${tpl.standardRoute?'常规路径为永居后申请入籍，其他途径另核。':'两项可分别登记。'}中国不承认中国公民具有双重国籍。</p>${related?link(related):add(peer)}</section>`
+   return `<section class="card card--pad stack-2"><strong>${h(tpl.country)} · 永居与国籍</strong><p class="field__hint">${tpl.standardRoute?'常规路径为永居后申请入籍，其他途径另核。':'两项可分别登记。'}中国不承认中国公民具有双重国籍。</p>${related?link(related):TEMPLATE_MAP[peer]?add(peer):''}</section>`
  }
  return ''
 }
@@ -434,7 +444,7 @@ export function render(ctx) {
 
       ${headerHTML(cert, tpl, domain, st)}
       ${coreCards(cert, tpl)}
-      ${flightPanel(cert)}
+      ${(cert.examScore||state.exams.find(x=>x.resultCertId===cert.id)?.score)?`<strong>考试总分 / 等级 · ${h(cert.examScore||state.exams.find(x=>x.resultCertId===cert.id)?.score)}</strong>`:""}${recordSummary(cert,state)}${visaPanel(cert,state)}${detailScores(cert)}${obligations(cert)}${flightPanel(cert)}
 
       <div class="detail-grid">
         <div class="stack-5">
@@ -485,9 +495,9 @@ export function render(ctx) {
               ${kvRow('持证人', cert.holder)}
               ${kvRow('等级 / 方向', cert.level)}
               ${tpl.isVisa&&cert.stayDays?kvRow('每次停留上限',cert.stayDays+' 天'):''}
-              ${kvRow('考试成绩',state.exams.find(e=>e.resultCertId===cert.id)?.score||'')}
+              ${kvRow('考试日期',state.exams.find(e=>e.resultCertId===cert.id)?.targetDate||cert.examDate||'')}
               ${kvRow('证件类别', cert.kind)}
-              ${kvRow('发证日期', cert.issuedOn ? fmtDate(cert.issuedOn, 'medium') : '')}
+              ${kvRow(tpl.fee?'加入组织日期':'发证日期', cert.issuedOn ? fmtDate(cert.issuedOn, 'medium') : '')}
               ${kvRow('有效期', cert.validityType==='manual'?'按凭证核对':cert.validityType==='long'||cert.renewalLadder?.[cert.renewalStage]?.years===0?'长期有效':`${cert.renewalLadder?.[cert.renewalStage]?.years??cert.validityYears} 年`)}
               ${kvRow('到期日', cert.expiresOn ? fmtDate(cert.expiresOn, 'medium') : (cert.validityType === 'long' ? '长期' : ''))}
               ${kvRow('目录来源', tpl.name ? tpl.name : '', { raw: tpl.name ? `<a class="link" href="#/catalog?domain=${h(cert.domainId)}">${h(tpl.name)}</a>` : '' })}
@@ -500,7 +510,7 @@ export function render(ctx) {
             </div>
           </section>
 
-          ${tpl.domainId==='identity'?identityLinks(cert,tpl):`<section class="card card--pad">
+          ${tpl.domainId==='identity'||tpl.proofId||tpl.proofFor?identityLinks(cert,tpl):`<section class="card card--pad">
             <div class="card__head"><div class="card__title">进阶路径</div></div>
             <div class="text-xs text-muted" style="margin-bottom:var(--sp-3)">
               同领域里通常可以继续往上考的证种。点「追踪考试」就把备考计划加进来。
@@ -518,10 +528,19 @@ export function mount({ root, state, route, navigate, render: rerender, store: s
   store = s || store;
   const cert = state.certificates.find((c) => c.id === route.params.id);
   if (!cert) return;
-  bindFlight(root,cert,store);
+  bindFlight(root,cert,store);bindObligations(root,cert,store);
 
   root.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.getAttribute('data-act');
+    if(act === 'show-language-exam'){
+      sessionStorage.setItem('ct.focusLanguage',e.target.closest('[data-source]').dataset.source)
+      return
+    }
+    if(act==='visa-from-language'){
+      const preset=visaPreset(e.target.closest('[data-act]'),store.state)
+      if(preset)renderCertEditor(null,preset)
+      return
+    }
     if (!act) return;
 
     /* 编辑 */

@@ -12,9 +12,10 @@
  *
  * 纯 ES Module，无依赖、无网络请求；仅导出常量与一个纯函数。
  */
+import {nations} from './nations.js'
 import { ID_CARD_LADDER, PASSPORT_LADDER } from './identity.js';
 
-export const CATALOG_VERSION = 4;
+export const CATALOG_VERSION = 5;
 
 export const DOMAINS = [
   {
@@ -22,7 +23,7 @@ export const DOMAINS = [
     name: '语言类',
     en: 'Languages',
     color: '#4C6EF5',
-    blurb: '英语、西法德意俄日韩葡等语种的能力证明与翻译资格',
+    blurb: '英语、普通话及小语种考试与翻译资格',
     grouped: true,
     certificateCount: 21,
   },
@@ -67,6 +68,13 @@ export const DOMAINS = [
     certificateCount: 7,
   },
   {
+    id:'workplace',name:'人力资源与办公',en:'Human Resources & Office Skills',blurb:'人力资源、劳动关系与办公软件技能',color:'#675295',certificateCount:0
+  },
+  {
+    id:'quality',name:'认证认可与产品合规',en:'Certification, Accreditation & Product Compliance',color:'#256C84',
+    blurb:'CE、CCC、CMA、CNAS 与检验检测人员',certificateCount:0
+  },
+  {
     id: 'medical',
     name: '医药类',
     en: 'Medical',
@@ -93,7 +101,7 @@ export const DOMAINS = [
   {
     id: 'safety',
     name: '安全与特种作业类',
-    en: 'Safety',
+    en: 'Safety & Special Operations',
     color: '#D6336C',
     blurb: '特种作业、消防与安全评价证书',
     certificateCount: 7,
@@ -133,7 +141,7 @@ export const DOMAINS = [
   {
     id: 'driving',
     name: '驾驶许可类',
-    en: 'Driving Licences',
+    en: 'Driving, Navigation & Aviation',
     color: '#0B7285',
     blurb: '汽车、摩托、农机、船舶与航空器驾驶资格',
     certificateCount: 8,
@@ -146,6 +154,7 @@ export const DOMAINS = [
  */
 export const LANGUAGE_GROUPS = [
   { id: 'en', name: '英语', en: 'English' },
+  { id: 'zh', name: '中文 / 普通话', en: 'Chinese' },
   { id: 'es', name: '西班牙语', en: 'Español' },
   { id: 'fr', name: '法语', en: 'Français' },
   { id: 'de', name: '德语', en: 'Deutsch' },
@@ -154,7 +163,7 @@ export const LANGUAGE_GROUPS = [
   { id: 'ja', name: '日语', en: '日本語' },
   { id: 'ko', name: '韩语', en: '한국어' },
   { id: 'pt', name: '葡萄牙语', en: 'Português' },
-  { id: 'other', name: '其他语种', en: 'Others' },
+  { id: 'other', name: '其他语种', en: 'Other Languages' },
 ];
 
 export const LANGUAGE_GROUP_MAP = Object.fromEntries(LANGUAGE_GROUPS.map((g) => [g.id, g]));
@@ -316,7 +325,7 @@ export const CERT_TEMPLATES = [
   {
     id: 'putonghua',
     domainId: 'language',
-    languageGroup: 'other',
+    languageGroup: 'zh',
     name: '普通话水平测试等级证书',
     shortName: '普通话',
     issuer: '国家语言文字工作委员会（省级语言文字工作部门组织实施）',
@@ -1860,33 +1869,7 @@ export const CERT_TEMPLATES = [
     next: ['notary', 'legal-counsel'],
     aliases: ['法律职业资格', '法考', '司考'],
     tips: '法官、检察官、律师、公证员的准入资格；A 类证书全国通用',
-    requires: {
-      variants: [
-        {
-          label: '老人老办法（2018 年 4 月 28 日前入学/毕业）',
-          education: 'bachelor',
-          graduateBefore: '2018-04-28',
-          note: '《国家统一法律职业资格考试实施办法》施行前已取得本科及以上学历，或已入学（学籍）的，不限专业',
-        },
-        {
-          label: '新人新办法（2018 年 4 月 28 日后入学）',
-          education: 'bachelor',
-          majors: ['法学', '知识产权', '监狱学', '法律'],
-          majorLevel: 'bachelor',
-          graduateAfter: '2018-04-28',
-          note: '须为全日制法学类本科及以上学历，或非法学类本科 + 法律硕士/法学硕士及以上学位',
-        },
-        {
-          label: '非法学本科 + 法律工作满 3 年',
-          education: 'bachelor',
-          graduateAfter: '2018-04-28',
-          work: { years: 3, fields: ['law'] },
-          note: '《实施办法》第九条第（五）项：非法学类本科及以上学历并从事法律工作满 3 年',
-        },
-      ],
-      minAge: 18,
-      note: '2018 年 4 月 28 日是分界线：此前入学的按老办法不限专业，此后入学须法学类本科或非法本+法硕',
-    },
+    requires:{note:'按 2018 年 4 月 28 日前后取得学籍的时间、所学专业、学历学位和工作经历初筛，报名资格以当年公告为准。'},
   },
   {
     id: 'legal-counsel',
@@ -2079,7 +2062,7 @@ export const CERT_TEMPLATES = [
     continuingEducation: { required: false, cycleYears: 0, hoursPerCycle: 0, note: '' },
     renewal: { required: false, cycleYears: 0, note: '到期前 90 天内换证。6 年期满换 10 年、10 年期满换长期，前提是每个记分周期均未记满 12 分；记满过则仍换发 6 年' },
     exam: { months: [], note: '科目一至科目四，全年可约考', registrationNote: '' },
-    next: ['license-a', 'license-b', 'license-d', 'license-e'],
+    next: ['license-a', 'license-b', 'license-d'],
     aliases: ['驾驶证', '驾照', 'C1', 'C2', '小型汽车驾驶证'],
     tips: '换发是「按次」而不是「按期」：在详情页登记是第几次换发，到期日会自动按 6→10→长期重算。70 周岁以上每年需提交身体条件证明',
     requires: {
@@ -2538,7 +2521,7 @@ export const CERT_TEMPLATES = [
     renewal: { required: false, cycleYears: 0, note: '初试成绩当年有效；调剂系统开放时间很短' },
     exam: { months: [12], note: '初试一般 12 月下旬（12 月倒数第二个周末），复试次年 3—4 月', registrationNote: '10 月网上报名，11 月网上确认' },
     next: ['master-degree', 'kaobo-record'],
-    aliases: ['考研', '研究生考试', '硕士统考'],
+    aliases: ['考研', '研究生考试', '硕士统考','MBA','MPA','MEM','MPAcc','MAud','MTA','MLIS','非全日制研究生','工商管理硕士','公共管理硕士'],
     tips: '考研有「同等学力加试」通道：专科毕业满 2 年可以按同等学力报考，但多数院校要求加试两门本科主干课，且复试有额外门槛',
     requires: {
       minAge: 18,
@@ -2952,6 +2935,39 @@ function addItem(id,domainId,group,name,shortName,issuer,aliases,tips,extra={}){
    validity:{type:'long'},renewal:{required:false,cycleYears:0,note:''},continuingEducation:{required:false,cycleYears:0,hoursPerCycle:0,note:''},
    exam:{months:[],note:'',registrationNote:''},next:[],...extra})
 }
+DOMAIN_GROUPS.food.push({id:'organic',name:'有机产品与检查人员'},{id:'green',name:'绿色食品与检查人员'})
+DOMAIN_GROUPS.quality=[
+ {id:'regional',name:'产品合规与地区标志'},
+ {id:'lab-cma',name:'检验检测机构资质认定',en:'CMA'},
+ {id:'lab-cnas',name:'机构认可',en:'CNAS'},
+ {id:'lab-staff',name:'内审、评审与授权人员'}
+]
+// Keep organization documents, personal appointments and course records distinct.
+for(const [group,id,title,short,issuer,aliases,hint,years] of [
+ ['organic','organic-cn','有机产品认证证书（中国）','有机认证','有机产品认证机构',['有机食品','有机农产品','有机码'],'按证书登记获证组织、产品及基地，单件产品的有机码与证书编号分开保存。',1],
+ ['organic','organic-in','有机产品内部检查员培训证明','有机内检员','实际培训单位',['有机食品内检员','有机内检'],'记录培训单位、生产或加工范围及结业日期。'],
+ ['organic','organic-check','有机产品认证检查员注册记录','有机检查员','实际注册机构',['有机认证检查员','有机评价人员'],'按注册材料登记检查领域与注册级别，培训结业单独保存。'],
+ ['green','green-cn','绿色食品标志使用证书','绿色食品','中国绿色食品发展中心',['绿色食品认证','绿标'],'登记标志使用人、商标和核准产品，注意年度检查和续展。',3],
+ ['green','green-in','绿色食品企业内检员培训证明','绿色食品内检员','实际培训单位',['绿色食品内部检查员','绿色内检员'],'填写所在企业、产品类别和培训批次。'],
+ ['green','green-check','绿色食品检查员证件或聘任记录','绿色食品检查员','实际发证或聘任单位',['绿食检查员','绿色食品评价人员'],'按实际证件登记检查业务范围。'],
+ ['green','green-supervise','绿色食品监管员证件或聘任记录','绿色食品监管员','实际发证或聘任单位',['绿食监管员'],'登记监管地区与聘期。'],
+ ['regional','prod-ccc','中国强制性产品认证（CCC）','CCC','实际认证机构',['3C','中国强制认证'],'按产品目录和适用认证模式记录型号及工厂。'],
+ ['regional','prod-ce','欧盟符合性声明及 CE 标志资料','CE','制造商或实际出具方',['EU DoC','欧盟CE认证','欧盟符合性声明'],'登记适用法规、产品型号和声明版本。涉及公告机构时另存其证书，CE 标志本身没有统一证书期限。'],
+ ['regional','prod-ukca','英国符合性声明及 UKCA 标志资料','UKCA','制造商或实际出具方',['UK DoC','英国认证'],'按产品类别核对大不列颠市场要求，北爱尔兰适用规则另核。'],
+ ['regional','prod-fcc','美国设备授权资料（FCC）','FCC','责任方或认证机构',['FCC ID','SDoC'],'根据设备类型登记认证授权或供应商符合性声明。'],
+ ['regional','prod-pse','日本电气用品安全资料（PSE）','PSE','申报企业或检查机构',['日本安规','菱形PSE','圆形PSE'],'按电气用品分类记录标志形式、产品与检测文件。'],
+ ['lab-cma','lab-cma-cn','检验检测机构资质认定证书（CMA）','CMA 资质认定','资质认定部门',['计量认证','CMA认证','检验检测资质'],'登记机构名称、场所和能力附表，按证书实际日期核对延续。',6],
+ ['lab-cnas','cnas-lab','实验室认可证书（CNAS）','CNAS 实验室','中国合格评定国家认可委员会',['ISO/IEC 17025','CNAS-CL01','检测实验室','校准实验室'],'登记检测或校准能力范围与认可附件。'],
+ ['lab-cnas','cnas-med','医学实验室认可证书（CNAS）','医学实验室认可','中国合格评定国家认可委员会',['ISO 15189','CNAS-CL02'],'填写实验室名称及获认可的医学检验项目。'],
+ ['lab-cnas','cnas-inspect','检验机构认可证书（CNAS）','检验机构认可','中国合格评定国家认可委员会',['ISO/IEC 17020','CNAS-CI01'],'按认可附件登记检验对象和场所。'],
+ ['lab-staff','lab-audit','检验检测机构内审员培训证明（CMA / CNAS）','实验室内审员','实际培训单位',['CMA内审员','CNAS内审员','实验室内部审核员'],'按培训证明填写所学准则，机构认可与个人培训分开登记。'],
+ ['lab-staff','lab-review','检验检测机构资质认定技术评审员（CMA）','CMA 评审员','实际聘任或管理单位',['CMA评审员','资质认定评审员','CMA评价员'],'按正式聘任或评审人员记录填写授权领域与聘期。'],
+ ['lab-staff','cnas-review','认可评审员（CNAS）','CNAS 评审员','中国合格评定国家认可委员会',['CNAS评审员','CNAS评价员'],'按实际注册或聘任文件登记认可制度与专业范围。'],
+ ['lab-staff','lab-signer','检验检测机构授权签字人记录','授权签字人','实际授权单位',['CMA授权签字人','CNAS授权签字人'],'按机构、适用体系与批准范围分别记录授权。']
+]){
+ const domain=['organic','green'].includes(group)?'food':'quality'
+ addItem(id,domain,group,title,short,issuer,[short,...aliases],hint,{kind:'其他',documentOnly:true,validity:years?{type:'fixed',years}:{type:'manual'}})
+}
 addItem('csca-record','academic','entrance','来华留学本科入学学业水平测试（CSCA）','CSCA','国家留学基金管理委员会',['国际学生','来华留学'],'按招生院校、专业及年度简章核对科目，录取结果另行登记。');
 addItem('tea-art','agri','agronomy','茶艺师职业技能等级证书','茶艺师','技能评价机构',['茶艺'],'按证面记录技能等级，茶艺与评茶分开登记。');
 addItem('tea-process','agri','agronomy','茶叶加工工职业技能等级证书','茶叶加工工','技能评价机构',['制茶师','茶叶初制工','茶叶精制工'],'按证面工种、茶类和等级登记。');
@@ -2971,7 +2987,7 @@ const routes = {
 };
 for(const t of CERT_TEMPLATES){
   t.examOnly=Object.hasOwn(routes,t.id);
-  t.documentOnly=t.domainId==='identity'||(t.domainId==='academic'&&!t.examOnly)||['doctor-practice','lawyer-practice','athlete-level','sports-coach-cert'].includes(t.id)||['许可','出入境许可'].includes(t.kind);
+  t.documentOnly=t.domainId==='quality'||['organic','green'].includes(GROUP_OF[t.id])||t.domainId==='identity'||(t.domainId==='academic'&&!t.examOnly)||['doctor-practice','lawyer-practice','athlete-level','sports-coach-cert'].includes(t.id)||['许可','出入境许可'].includes(t.kind);
   if(t.examOnly){
     t.outcomes=routes[t.id];
     t.kind='考试';
@@ -3113,6 +3129,49 @@ const doc=(id,domainId,name,shortName,issuer,tips,group,aliases=[])=>{
  CERT_TEMPLATES.push(t);GROUP_OF[id]=group;return t
 };
 doc('junior-diploma','academic','初中毕业证书','初中毕业证','毕业学校','按毕业证书登记','degree').kind='学历学位';
+for(const [num,field,abbr] of [['9001','质量','QMS'],['14001','环境','EMS'],['45001','职业健康安全','OHSMS'],['22000','食品安全','FSMS']]){
+ const group='iso-'+num,standard='ISO '+num,system=field+'管理体系'
+ DOMAIN_GROUPS.quality.push({id:group,name:system,en:standard})
+ const external=num==='22000'?'food-safety-auditor':group+'-external'
+ for(const [suffix,role,short,issuer,hint] of [
+  ['org','认证证书','认证','实际认证机构','记录获证组织、场所、覆盖范围和监督审核日期。'],
+  ['internal','内审员培训证明','内审员','实际培训机构','记录内审员培训、考试合格证明与所学标准版本。单位任命请另附文件。'],
+  ['external','外审员注册记录','外审员','实际人员注册机构','按注册机构、注册级别和专业范围登记。完成培训或通过考试后仍需核实注册状态。']
+ ]){
+  const id=suffix==='external'?external:group+'-'+suffix
+  const t=id==='food-safety-auditor'?reviewed[id]:doc(id,'quality',system+role,short,issuer,hint,group)
+  const old=t.name
+  Object.assign(t,{domainId:'quality',name:system+role+'（'+standard+'）',shortName:num+short,issuer,tips:hint,kind:'其他',documentOnly:true,validity:{type:'manual'},renewal:noRenew(),continuingEducation:noHours(),exam:{months:[],note:'',registrationNote:''},aliases:[old,abbr,standard,'ISO'+num,abbr+short,system+short,standard+short,field+short,...(suffix==='external'?[system+'审核员','第三方审核员',field+'审核员','CCAA']:[])]})
+  delete t.requires
+  GROUP_OF[id]=group
+ }
+ const exam=doc(group+'-exam','quality',system+'审核员考试（'+standard+'）',num+'考试','中国认证认可协会（CCAA）','按当期报考级别核对考试科目。通过考试不自动取得外审员注册。',group,[standard,abbr,'CCAA',field+'审核员考试'])
+ Object.assign(exam,{documentOnly:false,examOnly:true,kind:'考试',outcomes:[external],skills:'认证通用基础 管理体系认证基础 '+system+'基础',exam:{months:[],note:'列出相关科目，按报考阶段、已通过科目与当期通知调整',registrationNote:'核对 CCAA 考试通知及相应领域注册准则。'}})
+}
+DOMAIN_GROUPS.workplace=[{id:'people',name:'人力资源与劳动关系',en:'Human Resources & Labour Relations'},{id:'office',name:'办公软件',en:'Office Applications'}]
+for(const [id,title,short,issuer,papers,levels] of [
+ ['hr-manager','企业人力资源管理师','人力资源管理师','职业技能等级评价机构','理论知识 技能考核'],
+ ['labour-coordinator','劳动关系协调员','劳动关系协调员','职业技能等级评价机构','理论知识 技能考核'],
+ ['mos-word','微软办公软件专家（MOS Word）','MOS Word','Microsoft','Word', ['Associate','Expert']],
+ ['mos-excel','微软办公软件专家（MOS Excel）','MOS 表格','Microsoft','Excel',['Associate','Expert']],
+ ['mos-ppt','微软办公软件专家（MOS PowerPoint）','MOS 演示','Microsoft','PowerPoint',['Associate']],
+ ['office-ms','全国计算机等级考试（MS Office）','MS 办公','教育部教育考试院','计算机基础及MS_Office应用',['一级','二级']],
+ ['office-wps','全国计算机等级考试（WPS Office）','WPS 办公','教育部教育考试院','计算机基础及WPS_Office应用',['一级','二级']]
+]){
+ const skill=!levels
+ const t=doc(id,'workplace',title,short,issuer,skill?'按评价公告核对考核项目，二级和一级请核实综合评审。':'按证面选择产品、版本和考试等级。',skill?'people':'office',[...new Set([title,short,skill?'人力资源':'办公软件'])])
+ Object.assign(t,{documentOnly:false,kind:'水平评价',levels:levels||['四级（中级工）','三级（高级工）','二级（技师）','一级（高级技师）'],skills:papers,validity:{type:'manual'}})
+}
+for(const [key,title,agency,yrs,names] of [
+ ['fund','基金从业资格注册','中国证券投资基金业协会（AMAC）',4,['基金基础知识与法律法规','证券投资基金基础知识','私募股权投资基金基础知识']],
+ ['sec','证券行业从业人员执业登记','中国证券业协会（SAC）',3,['证券市场基本法律法规','金融市场基础知识','证券投资顾问业务','发布证券研究报告业务','投资银行业务']]
+]){
+ const t=reviewed[key+'-qual'],fund=key==='fund',parent=key+'-registration'
+ const r=doc(parent,'finance',title,fund?'基金从业资格':'证券执业登记',agency,'由任职机构办理。完成注册或登记后填写机构和日期，离职或注销后补填结束日期。','industry',[title,fund?'基金从业':'证券从业资格'])
+ Object.assign(r,{kind:'其他',proofId:t.id,stage:2,continuingEducation:t.continuingEducation})
+ const note=fund?'科目一与二或一与三按岗位选择。未注册时按单科成绩起算四年，逾期核对培训、重考等补充条件。注销后从最近注销日重新计算。':'一般业务为科目一和二，专项按实际报考选择。新制成绩未登记通常有效36个月，在职期间持续有效，离职后重新计算。旧制合格成绩另核。'
+ Object.assign(t,{name:fund?'基金从业资格考试成绩合格证':'证券行业专业人员水平评价测试成绩证明',shortName:fund?'基金合格证':'证券成绩证明',examName:fund?'基金从业资格考试':'证券行业专业人员水平评价测试',proofFor:parent,choices:names,skills:names.slice(0,2).join(' '),minimum:60,validity:{type:'fixed',years:yrs},continuingEducation:noHours(),renewal:noRenew(),exam:{months:[],note,registrationNote:'按协会当期公告报考，证券测试按实际达到要求的结果确认。'},requires:{manual:true,note:'按协会当期公告核对报考条件和岗位要求。'},tips:note,next:[parent],aliases:[...t.aliases,...names,'合格证']})
+}
 const nationalityRoutes={
  us:'普通归化通常先取得永久居民身份，军人等另有途径。',
  ca:'常规成人入籍须具备有效永久居民身份，并另核实际居住等要求。',
@@ -3151,7 +3210,63 @@ for(const [id,label,shortName,issuer,tips] of [
 for(const [id,label,lang] of [['tef-canada','TEF Canada','fr'],['tcf-canada','TCF Canada','fr'],['ielts-gt','雅思培训类（IELTS General Training）','en'],['ielts-selt','英国签证及移民认可雅思（SELT）','en']]){
  CERT_TEMPLATES.push({...reviewed.ielts,id,languageGroup:lang,issuer:lang==='fr'?'按法语成绩单填写':reviewed.ielts.issuer,examName:label,name:label+'成绩单',shortName:({'tef-canada':'TEF CA','tcf-canada':'TCF CA','ielts-gt':'雅思培训类','ielts-selt':'雅思SELT'})[id],aliases:[label],next:[],exam:{months:[],note:'请核对报考版本和用途',registrationNote:''},tips:'请核对语言成绩单类型和申请途径。'})
 }
-CERT_TEMPLATES.push({...reviewed.ielts,id:'hsk',name:'汉语水平考试（HSK）成绩报告',shortName:'HSK',examName:'汉语水平考试（HSK）',languageGroup:'other',issuer:'汉考国际',aliases:['汉语水平考试','HSK'],next:[],tips:'一至六级分级报考，七至九级合卷，按实际成绩单登记。成绩有效期从考试日算起。',exam:{months:[],note:'七至九级合卷',registrationNote:'以中文考试服务网为准'}});
+// Retain the template keys so existing attachments and links survive an upgrade.
+const fourSkills='听力 阅读 写作 口语'
+const cefr='A1 A2 B1 B2 C1 C2'
+for(const [code,language,en,title,abbr,issuer,levels,skills,note] of [
+ ['ar','阿拉伯语','Arabic','阿拉伯语学术能力测试','Hamza','萨勒曼国王全球阿拉伯语学院','A2 B1 B2 C1',fourSkills,'按学术测试报告登记四项能力。'],
+ ['th','泰语','Thai','朱拉隆功大学泰语能力测试','CU-TFL','朱拉隆功大学','Novice Intermediate Advanced Superior Distinguished',fourSkills,'按 Chula 五档记录，各项不同或带 Plus 请在分项中注明。'],
+ ['vi','越南语','Vietnamese','外国人越南语能力测试','Bậc 1–6','实际获授权考试院校','一级 二级 三级 四级 五级 六级',fourSkills,'按越南语六级能力框架记录，注明考试院校。'],
+ ['id','印度尼西亚语','Indonesian','印度尼西亚语能力测试','UKBI','印度尼西亚语言发展与培育机构','VII-Terbatas VI-Marginal V-Semenjana IV-Madya III-Unggul II-Sangat-Unggul I-Istimewa','听力 语言规则 阅读 写作 口语','I 为最高档。按实际报考组合删减科目。'],
+ ['ms','马来语','Malay','外籍人士马来语能力考试','SKBMW','马来西亚考试理事会','Tahap-1 Tahap-2 Tahap-3 Tahap-4 Tahap-5 Tahap-6',fourSkills,'各项分别报告等级，请分别填写；不同档位时可将总等级留空。'],
+ ['nl','荷兰语','Dutch','荷兰语第二语言国家考试','Staatsexamen Nt2','荷兰考试委员会','I（B1） II（B2）',fourSkills,'项目 I 对应 B1，项目 II 对应 B2。'],
+ ['sv','瑞典语','Swedish','瑞典语能力考试','Swedex','Folkuniversitetet','A2 B1 B2 C1',fourSkills,'按 A2/B1 或 B2/C1 试卷的最终评定等级登记。'],
+ ['tr','土耳其语','Turkish','土耳其语水平考试','TYS','尤努斯·埃姆雷研究院','B2 C1',fourSkills,'当前发证等级为 B2、C1，历史等级按原证书补录。'],
+ ['pl','波兰语','Polish','波兰语国家证书考试','Certyfikat Polski','波兰语能力认证国家委员会','A2 B1 B2 C1 C2','听力 阅读 语法 写作 口语','成人组按实际开放等级登记，青少年组按当期公告调整科目。'],
+ ['hi','印地语','Hindi','印地语口语能力面试','ACTFL OPI','ACTFL / LTI','Novice-Low Novice-Mid Novice-High Intermediate-Low Intermediate-Mid Intermediate-High Advanced-Low Advanced-Mid Advanced-High Superior','口语','按 ACTFL 口语面试报告记录，非笔试综合成绩。'],
+ ['fa','波斯语','Persian','波斯语标准能力测试','SAMFA','伊朗国家教育考试机构','',fourSkills,'四项分别计分，每项 60 分，满分 240 分。按实际成绩登记，不换算欧洲等级。'],
+ ['el','希腊语','Greek','现代希腊语能力证书考试','Ελληνομάθεια','希腊语中心',cefr,fourSkills,'高级别若另列语言运用，请增补对应科目。']
+]){
+ const examName=title+'（'+abbr+'）'
+ CERT_TEMPLATES.push({id:'lang-'+code,domainId:'language',languageGroup:'other',name:examName,examName,shortName:language,issuer,
+ kind:'水平评价',stage:1,validity:{type:'manual'},renewal:noRenew(),continuingEducation:noHours(),
+ levels:levels?levels.split(' '):[],skills,exam:{months:[],note,registrationNote:'按主办方和考点当期公告核对'},
+ aliases:[language,en,abbr,...(code==='id'?['印尼语']:[])],next:[],tips:note})
+}
+for(const t of CERT_TEMPLATES){
+ if(t.id==='tef-canada')t.issuer='巴黎大区工商会（CCI Paris Île-de-France）'
+ if(t.id==='tcf-canada')t.issuer='法国教育国际（France Éducation international）'
+ if(['tef-canada','tcf-canada'].includes(t.id)){
+  t.levels=cefr.split(' ')
+  t.tips='按成绩单登记各项成绩或级别，单项不同请分别填写，总等级可留空。'
+ }
+}
+for(const id of ['goethe','cils','torth'])reviewed[id].levels=cefr.split(' ')
+reviewed.goethe.tips='按歌德证书实际等级登记，模块证书请注明已取得的模块。'
+reviewed.caple.levels=['ACESSO（A1）','CIPLE（A2）','DEPLE（B1）','DIPLE（B2）','DAPLE（C1）','DUPLE（C2）']
+reviewed.testdaf.levels=['TDN-3','TDN-4','TDN-5']
+reviewed.topik.levels=['1级','2级','3级','4级','5级','6级']
+for(const [id,title] of Object.entries({
+ 'tef-canada':'加拿大法语评估测试（TEF Canada）','tcf-canada':'加拿大法语知识测试（TCF Canada）',
+ 'ielts-selt':'英国签证及移民雅思考试（IELTS for UKVI）','goethe':'歌德德语证书（Goethe-Zertifikat）',
+ 'putonghua':'普通话水平测试等级证书（PSC）','catti3':'全国翻译专业资格（水平）考试三级（CATTI）','catti2':'全国翻译专业资格（水平）考试二级（CATTI）',
+ 'ielts':'雅思成绩报告单（IELTS）','toefl':'托福成绩报告单（TOEFL iBT）','cet4':'大学英语四级考试成绩报告单（CET-4）','cet6':'大学英语六级考试成绩报告单（CET-6）',
+ 'topik':'韩国语能力考试成绩报告单（TOPIK）','testdaf':'德福考试成绩报告单（TestDaF）','gre':'研究生入学考试成绩报告单（GRE）','gmat':'管理学研究生入学考试成绩报告单（GMAT）',
+ 'ielts-gt':'雅思培训类成绩报告单（IELTS General Training）',
+ 'aliyun-acp':'阿里云云计算认证（ACP）','food-production-lic':'食品生产许可证（SC）',
+ 'prod-ce':'欧盟符合性声明及标志资料（CE）','prod-ukca':'英国符合性声明及标志资料（UKCA）'
+})){
+ const t=CERT_TEMPLATES.find(t=>t.id===id)
+ t.aliases=[...new Set([...(t.aliases||[]),t.name,...(title.match(/（([^（）]+)）$/)?.slice(1)||[])])]
+ t.previousTitle=t.name;t.name=title
+ if(['tef-canada','tcf-canada','ielts-selt'].includes(id))t.examName=title
+}
+for(const [level,base] of [['A1','delf'],['A2','delf'],['C2','dalf']]){
+ const t=reviewed[base],key=base.toUpperCase(),name=t.name.replace(/B2|C1/,level)
+ CERT_TEMPLATES.push({...t,id:base+'-'+level.toLowerCase(),name,examName:name,tips:'按实际取得的 '+key+' '+level+' 文凭登记。',requires:{manual:true,note:'请核对考点当期安排。'},stage:({A1:1,A2:2,C2:6})[level],shortName:key+' '+level,aliases:[key,key+' '+level],exam:{months:[],note:'以考点当期通知为准',registrationNote:'请核对年龄组与考点'},next:[],outcomes:[],skills:level==='C2'?'听力与口语 阅读与写作':fourSkills,languageOrder:{A1:1,A2:2,C2:6}[level]})
+}
+for(const t of CERT_TEMPLATES.filter(t=>t.languageGroup==='fr'))t.languageOrder=({'delf-b1':3,delf:4,dalf:5})[t.id]||t.languageOrder
+CERT_TEMPLATES.push({...reviewed.ielts,id:'hsk',name:'汉语水平考试成绩报告（HSK）',levels:'一级 二级 三级 四级 五级 六级 七级 八级 九级'.split(' '),shortName:'HSK',examName:'汉语水平考试（HSK）',languageGroup:'zh',issuer:'汉考国际',aliases:['汉语水平考试','HSK'],next:[],tips:'一至六级分级报考，七至九级合卷，按实际成绩单登记。成绩有效期从考试日算起。',exam:{months:[],note:'七至九级合卷',registrationNote:'以中文考试服务网为准'}});
 for(const [ids,countries,note] of [
  [['jlpt-n1','jlpt-n2'],['jp'],'仅提示高度人才积分相关路径，日语等级并非一般永住的统一要求。'],
  [['topik'],['kr'],'韩国永住请按 F-5 类别核实社会统合课程等要求，不默认 TOPIK 可以替代。'],
@@ -3185,6 +3300,19 @@ for(const [code,[rank,score]] of Object.entries(access)){
  const t=code==='cn'?reviewed.passport:card('passport-'+code,n+'护照',({hk:'香港特区',mo:'澳门特区',tw:'台湾地区'}[code]||n)+'护照',n+'签发机关','请按证面登记有效期。','world-passports',0,[n+'护照','护照',code]);
  t.mobility=`Henley 2026 快照 · 第 ${rank} 位 · 免预办签证 ${score} 个目的地`;
  t.tips=t.mobility+'。含落地签、部分电子旅行许可等，非纯免签数量。出行前请查目的地及过境地最新要求。'+t.tips
+}
+for(const [code,country,region,english] of nations){
+ const aliases=[country,english,...({my:['马来','大马'],id:['印尼'],ae:['阿联酋'],gb:['英国'],us:['美国'],va:['教廷'],kn:['圣基茨'],nz:['纽西兰']})[code]||[]]
+ const short=({kn:'圣基茨',vc:'圣文森特',tt:'特立尼达',ag:'安提瓜',ba:'波黑',cf:'中非',st:'圣多美',gq:'赤道几内亚',pg:'巴新',do:'多米尼加',mh:'马绍尔',ae:'阿联酋'})[code]||country
+ if(!destinations[code]){
+  const t=doc('citizen-'+code,'identity',country+'公民身份（国籍）',short+'国籍',country+'主管机关',citizenshipNote,'nationality',[...aliases,country+'国籍',country+'入籍'])
+  Object.assign(t,{kind:'身份证件',migration:true,country,routeNote:'按正式身份文件登记，国籍取得条件及期限请单独核实。'})
+ }
+ if(!access[code])card('passport-'+code,country+'护照',short+'护照',country+'签发机关','按实际护照登记签发地和有效期。','world-passports',0,[...aliases,'护照'])
+ for(const id of ['citizen-'+code,'pr-'+code,code==='cn'?'passport':'passport-'+code]){
+  const t=CERT_TEMPLATES.find(x=>x.id===id)
+  if(t){t.region=region;t.aliases=[...new Set([...t.aliases,...aliases])]}
+ }
 }
 card('passport-other','其他国家或地区护照','其他护照','按证面填写','请在方向中填写签发国或地区。未收录的通行指数不估算。','world-passports');
 card('cn-green','中华人民共和国外国人永久居留身份证（五星卡）','外国人永居证','国家移民管理局','原则上每年在中国累计居留不少于3个月。例外需经批准，且5年内累计不少于1年。居留资格与卡片期限分别核对。通常未满18周岁发5年证，18周岁以上发10年证，按实际证面登记。','incoming',0,['中国绿卡','五星卡']);
@@ -3269,9 +3397,225 @@ export function templatesByDomainGroup(domainId) {
   return out;
 }
 
+
+// Membership is opt-in. Dues beyond the CCP monthly rule follow local notices.
+const parties=[
+ ['ccp','中国共产党 · 发展与党员身份','中共党员','党费'],
+ ['kmt','中国国民党革命委员会党员','民革','党费'],['cdl','中国民主同盟盟员','民盟','盟费'],
+ ['cndca','中国民主建国会会员','民建','会费'],['capd','中国民主促进会会员','民进','会费'],
+ ['cpwdp','中国农工民主党党员','农工党','党费'],['czgp','中国致公党党员','致公党','党费'],
+ ['js','九三学社社员','九三学社','社费'],['tdsl','台湾民主自治同盟盟员','台盟','盟费']
+]
+for(const [code,name,shortName,fee] of parties){
+ const monthly=code.startsWith('ccp')
+ CERT_TEMPLATES.push({id:'party-'+code,domainId:'identity',group:'party',fee,monthly,name,shortName,issuer:'所属组织',kind:'身份证件',stage:1,documentOnly:true,
+ validity:{type:'long'},continuingEducation:noHours(),renewal:noRenew(),exam:{months:[],note:'',registrationNote:''},next:[],aliases:[shortName,'党派','政治面貌',...(monthly?['入党积极分子','预备党员','正式党员','中国共产党党员']:[])],phases:monthly?['入党申请人','入党积极分子','发展对象','预备党员','正式党员']:['申请','培养考察','正式成员'],
+ tips:monthly?'按月主动交纳党费，参加组织生活，完成组织分配的工作。预备期一般一年，转正需组织批准。依据《中国共产党章程》及党费收缴规定。':'按章程和所属组织通知交纳'+fee+'，参加组织生活并完成组织安排。请在详情设置提醒。'})
+}
+const publicExam=reviewed['civil-servant']
+Object.assign(publicExam,{name:'中央机关及其直属机构公务员录用考试（国考）',shortName:'国考',next:['public-selection'],aliases:['公务员','国考'],examOnly:true})
+for(const [id,name,months] of [['province-exam','省级公务员录用考试（省考）',[3]],['public-selection','公务员公开遴选',[]],['talent','人才引进选拔',[]],['central-job','中央企业招聘',[]]]){
+ const note=id==='public-selection'?'面向符合公告要求的在职人员，核对登记身份、基层经历、服务年限与考核。':'学历、专业、应届资格及工作经历以具体岗位公告为准。'
+ CERT_TEMPLATES.push({...publicExam,id,name,outcomes:[],shortName:name.includes('省考')?'省考':name,issuer:'招录单位',aliases:[name],exam:{months,note,registrationNote:'按招录公告报名'},tips:note,requires:{note},next:id==='province-exam'?['public-selection']:[]})
+}
+const airBase=reviewed['license-e']
+CERT_TEMPLATES.splice(CERT_TEMPLATES.indexOf(airBase),1)
+delete reviewed['license-e']
+for(const [id,name,next,training] of [
+ ['student','学生驾驶员执照',['sport','ppl','mpl'],'按航空器类别核对年龄、体检和训练资格。单飞前需完成相应知识、技能训练并取得教员授权，单飞和转场签注分别核对。'],
+ ['sport','运动驾驶员执照',[],'按初级飞机、滑翔机、气球等类别核对飞行经历与单飞要求，不照搬私照小时数。'],
+ ['ppl','私用驾驶员执照（PPL）',['cpl','ir'],'年满17岁。飞机单发常规路径至少40小时，其中含至少20小时教员训练、10小时单飞，另核转场等要求。'],
+ ['cpl','商用驾驶员执照（CPL）',['atpl','fi','ir'],'年满18岁。飞机常规路径至少250小时，其中飞机至少200小时，另核机长、转场及仪表训练。'],
+ ['mpl','多人制机组驾驶员执照（MPL）',['atpl'],'在批准课程中完成不少于240小时规定训练，含实际与模拟训练，核对多机组协作和型别等级。'],
+ ['atpl','航线运输驾驶员执照（ATPL）',[],'年满21岁。飞机常规路径至少1500小时，其中转场至少500小时，另核机长、夜航与仪表经历及折抵条件。'],
+ ['ir','仪表等级（IR）',[],'主照签注。按类别核对仪表理论、仪表训练和实践考试。行使权利前核对近6个日历月仪表经历及替代检查。'],
+ ['fi','飞行教员等级（FI）',[],'按教员种类核对主照、相应等级、教学原理、教学技能和实践考试。更新后按实践考试日期核对。']
+]){
+ const rating=['ir','fi'].includes(id),student=id==='student'
+ const rule=student?'颁发月后第24个日历月末到期。':id==='fi'?'通常在颁发月后第36个日历月末期满，另核免更新情形。':rating?'随主照核对，无单独六年有效期。':'主照有效期6年，期满前3个月内办理换发。定期检查按类别、级别、型别分别核对，商业运行另核熟练检查。'
+ const tips=training+' '+rule+' 以 CCAR-61 及实际批准的训练课程和签注为准。'
+ const t={...airBase,id:'air-'+id,name,shortName:name.length>8?id.toUpperCase():name.split('（')[0],aliases:[id.toUpperCase(),'航空器','飞行执照','CAAC'],kind:'执照',air:true,rating,requires:{manual:!['ppl','cpl','atpl'].includes(id),minAge:({ppl:17,cpl:18,atpl:21})[id],note:training},next:next.map(x=>'air-'+x),validity:id==='ir'?{type:'manual'}:{type:'fixed',years:student?2:id==='fi'?3:6},renewal:noRenew(),continuingEducation:noHours(),tips,exam:{months:[],note:training,registrationNote:rule}}
+ GROUP_OF[t.id]='other';CERT_TEMPLATES.push(t)
+}
+for(const [ids,org,note] of [
+ ['registered-dietitian registered-dietitian-tech','中国营养学会','会员续费与注册期、继续教育学分分别管理。按会员系统实际到期日设置，未入会可留空。'],
+ ['cpa','中国注册会计师协会','取得考试合格记录不代表已入会。执业与非执业会员分别按地方注协缴费、年检通知登记。'],
+ ['acca','ACCA','在籍会员按年度账单缴费，核对当年到期日和会员类别。'],
+ ['cma','IMA','按实际会员期限及 CMA 维护费账单分别核对。']
+])for(const id of ids.split(' ')){
+ const t=CERT_TEMPLATES.find(x=>x.id===id)
+ t.association=org;t.feeNote=note;t.tips=(t.tips||'')+' '+note
+}
+
+const auditBase=reviewed['audit-mid']
+reviewed['audit-high']={...auditBase,id:'audit-high',stage:3,name:'高级审计专业技术资格考试',shortName:'高级审计',examOnly:true,outcomes:[],aliases:['高级审计师'],next:[],tips:'通过考试后还需按规定参加评审。其他系列副高级以上职称等特殊路径请核对当年公告。'}
+CERT_TEMPLATES.push(reviewed['audit-high'])
+auditBase.stage=2
+auditBase.next=['audit-high']
+auditBase.tips='按考试年度末合计审计相关工作。高中路径还需初级审计资格。双学士和第二学士学位另计。'
+reviewed['audit-jr'].tips='高中毕业（含中专、职高、技校）及以上；应届生须按公告提供证明。'
+for(const id of ['audit-jr','audit-mid','audit-high','econ-junior','econ-intermediate','safe-mid','sw-asst','sw-mid','fire1','cet4','cet6','cpa','rk-junior','rk-mid','rk-senior','rk-network','rk-architect']){
+ const t=reviewed[id]
+ t.requires={route:id,note:id.startsWith('audit-')?t.tips:id.startsWith('rk-')?'无学历、资历和年龄限制。考区要求另核。':id.startsWith('cet')?'核对在校学籍、课程与成绩要求。':t.requires?.note||'按学历及相关工作初筛，具体以报名公告为准。'}
+}
+const subjects={
+ 'audit-jr':'审计相关基础知识 审计理论与实务','audit-mid':'审计相关基础知识 审计理论与实务','audit-high':'高级审计实务',
+
+ bar:'客观题 主观题',cpa:'会计 审计 财务成本管理 公司战略与风险管理 经济法 税法 职业能力综合测试',
+ 'acc-junior':'初级会计实务 经济法基础','acc-intermediate':'中级会计实务 财务管理 经济法',
+ jz1:'建设工程经济 建设工程法规及相关知识 建设工程项目管理 专业工程管理与实务',jz2:'建设工程施工管理 建设工程法规及相关知识 专业工程管理与实务',
+ pharmacist:'药事管理与法规 药学专业知识一 药学专业知识二 药学综合知识与技能',
+ 'te-primary':'综合素质 教育教学知识与能力 面试','te-kinder':'综合素质 保教知识与能力 面试',
+ 'gaokao-record':'语文 数学 外语 选考一 选考二 选考三','kaoyan-record':'思想政治理论 外语 业务课一 业务课二',
+ 'civil-servant':'行政职业能力测验 申论','province-exam':'行政职业能力测验 申论',
+ cet4:'听力 阅读 写作与翻译',cet6:'听力 阅读 写作与翻译',ielts:'听力 阅读 写作 口语',toefl:'阅读 听力 口语 写作'
+}
+// 不同地区、等级或方向的科目允许按准考证调整。
+const paperGroups=[
+ ['tem4','听写 听力 语言知识 完形填空 阅读 写作'],
+ ['tem8','听力 阅读 语言知识 翻译 写作'],
+ ['topik','听力 阅读'],['putonghua','单音节字词 多音节词语 朗读短文 命题说话'],
+ ['catti2 catti3','综合能力 实务'],
+ ['delf dalf delf-b1 testdaf goethe tef-canada tcf-canada ielts-gt ielts-selt','听力 阅读 写作 口语'],
+ ['cils torth caple','听力 阅读 语言运用 写作 口语'],
+ ['hsk','听力 阅读'],['gre','语文推理 数量推理 分析性写作'],['gmat','定量推理 语文推理 数据洞察'],
+ ['caac-vlos caac-bvlos caac-instructor aopa asfc uav-pilot-skill air-ppl air-cpl air-atpl air-ir air-fi air-sport air-mpl','理论考试 实践考试'],
+ ['air-student','单飞前知识考核 飞行技能检查'],['acc-senior','高级会计实务'],['tax-agent','税法一 税法二 涉税服务相关法律 财务与会计 涉税服务实务'],
+ ['econ-junior econ-intermediate','经济基础知识 专业知识和实务'],['econ-high','高级经济实务'],
+ ['cma','财务规划、绩效与分析 战略财务管理'],
+ ['acca','商业与技术（BT） 管理会计（MA） 财务会计（FA） 公司法与商法（LW） 业绩管理（PM） 税务（TX） 财务报告（FR） 审计与鉴证（AA） 财务管理（FM） 战略商业领袖（SBL） 战略商业报告（SBR） 高级财务管理（AFM） 高级业绩管理（APM）'],
+ 
+ ['zj1','建设工程造价管理 建设工程计价 建设工程技术与计量 建设工程造价案例分析'],
+ ['zj2','建设工程造价管理基础知识 建设工程计量与计价实务'],
+ ['jl','建设工程监理基本理论和相关法规 建设工程合同管理 建设工程目标控制 建设工程监理案例分析'],
+ ['arch1','设计前期与场地设计 建筑设计 建筑结构、建筑物理与设备 建筑材料与构造 建筑经济、施工与设计业务管理 建筑方案设计'],
+ ['arch2','场地与建筑方案设计 建筑设计、建筑材料与构造 建筑结构、建筑物理与设备 建筑经济、施工与设计业务管理'],
+ ['fire1','消防安全技术实务 消防安全技术综合能力 消防安全案例分析'],
+ ['safe-mid','安全生产法律法规 安全生产管理 安全生产技术基础 安全生产专业实务'],
+ ['struct','基础考试 专业考试'],['struct-ii','专业考试'],['civil-rock','基础考试 专业知识 专业案例'],
+ ['vet','基础科目 预防科目 临床科目 综合应用科目'],
+ ['doctor asst-doctor','实践技能 医学综合'],['nurse','专业实务 实践能力'],['rehab nurse-title','基础知识 相关专业知识 专业知识 专业实践能力'],
+ ['tcsol','笔试 面试'],['rk-junior rk-mid rk-network','基础知识 应用技术'],['rk-senior rk-architect','综合知识 案例分析 论文'],
+ ['sw-asst','社会工作综合能力 社会工作实务'],['sw-mid','社会工作综合能力 社会工作实务 社会工作法规与政策'],['sw-high','社会工作实务'],
+ ['zhongkao','语文 数学 外语'],['zhuanshengben-record chengkao-record','公共课 专业课'],['kaobo-record','初试 综合考核'],['csca-record','数学 专业中文'],
+ ['public-selection talent central-job','笔试 面试'],['ncre-1 ncre-2 ncre-3 ncre-4','上机考试'],
+ ['hcia','华为认证数据通信工程师考试（HCIA-Datacom）'],['hcip','华为认证数据通信高级工程师考试（HCIP-Datacom）'],['ccna','思科认证网络工程师考试（CCNA）'],['pmp','项目管理专业人士资格认证考试（PMP）'],['cisp','注册信息安全专业人员考试（CISP）'],['aliyun-acp','阿里云云计算认证考试（ACP）'],
+ ['agronomist forest-eng te-college notary legal-counsel','资格考核'],
+ ['registered-dietitian registered-dietitian-tech','水平评价考试'],['self-study','专业课程'],
+ ['food-haccp water-safe','专业考核'],
+ ['uav-survey uav-assembly uav-youth bayuan horticulturist health-mgr tcm-special psych-counselor sports-instructor elec-low elec-high welder work-height hazmat safety-eval fire-operator license-yacht license-tractor license-ship public-nutritionist social-sports-instructor fitness-trainer sports-referee swim-saver swim-coach plant-care tea-review cook-cn pastry-cn forklift-n1 ski-guide climb-guide tea-art tea-process food-manager-skill food-inspector water-civil','理论知识 技能考核']
+]
+for(const [ids,papers] of paperGroups)for(const id of ids.split(' '))subjects[id]=papers
+const monthsById={}
+for(const [ids,months] of [
+ ['audit-jr audit-mid audit-high', [9]],['sw-asst sw-mid sw-high econ-high',[5]],['catti2 catti3 zhongkao',[6]],
+ ['te-primary te-kinder te-junior te-senior te-voc',[3,9]],['ncre-1 ncre-2 ncre-3 ncre-4',[3,9]],
+ ['struct struct-ii civil-rock',[10]],['rk-network rk-architect',[5,11]],['delf-b1',[3,6,11]],
+ ['nurse-title',[4]],['dele-c1 dele-a1 dele-a2 dele-b1 dele-b2 dele-c2',[5,7,10,11]]
+])for(const id of ids.split(' '))monthsById[id]=months
+for(const t of CERT_TEMPLATES){
+ if(!t.documentOnly){
+ t.exam={...t.exam}
+ if(monthsById[t.id])t.exam.months=monthsById[t.id]
+ const window=t.exam.months
+ t.when=window.length?window.join('、')+' 月参考':
+ /^(license-|air-|caac-|ielts|toefl|gre|gmat|ccna|hci|aliyun)/.test(t.id)?'预约制 · 查看考位':
+ ['agronomist','forest-eng','te-college','notary','legal-counsel'].includes(t.id)?'按主管部门考核公告':'按地区或考点分批安排'
+ t.exam.registrationNote||='报名和考核内容请核对'+(t.issuer||'主办方')+'的当期通知'
+ if(['topik','hsk'].includes(t.id))t.exam.registrationNote+='，按报考级别增补写作等科目'
+ }
+ let preset=t.skills||subjects[t.id]
+ if(['te-junior','te-senior','te-voc'].includes(t.id))preset='综合素质 教育知识与能力 学科知识与教学能力 面试'
+ if(/^license-(a|b|c1|c2|c5|d)$/.test(t.id))preset='科目一 科目二 科目三道路驾驶技能 科目三安全文明驾驶常识'
+ if(t.id.startsWith('jlpt-'))preset='语言知识 阅读 听力'
+ if(t.id.startsWith('dele'))preset='阅读 听力 书面表达 口语'
+ if(preset){t.subjects=preset.split(' ').map(n=>n.replaceAll('_',' '));t.passRule='all'}
+ if(['cpa','acc-junior','acc-intermediate'].includes(t.id))t.minimum=60
+ if(!t.tips)t.tips=t.requires?.note||t.exam?.note||('请向'+(t.issuer||'主管部门')+'核对'+t.name+'的办理条件、有效期和后续要求。')
+}
+reviewed.cpa.tips='专业阶段六科须在连续五个考试年度内通过，再参加综合阶段。每科百分制，60 分合格。注意区分全科合格与执业注册。'
+
+for(const [id,ids] of Object.entries({
+ 'license-c1':['license-a','license-b','license-d'],'license-c2':['license-c1','license-d'],
+ 'sw-mid':['sw-high'],'econ-intermediate':['econ-high'],'audit-jr':['audit-mid'],
+ 'te-primary':['te-junior'],'te-junior':['te-senior'],
+ 'junior-diploma':['zhongkao'],'high-school':['gaokao-record','chengkao-record'],
+ 'secondary-voc':['gaokao-record'],'ba-award':['kaoyan-record'],'ma-award':['kaobo-record'],
+ 'jz2':['jz1']
+})){
+ const t=reviewed[id]
+ if(t)t.next=[...new Set([...(id==='license-c1'?[]:t.next||[]),...ids])]
+}
+for(const t of CERT_TEMPLATES)if(t.examOnly&&!t.outcomes)t.outcomes=[]
+for(const [key,options] of Object.entries({
+ 'ncre-1':['计算机基础及WPS Office应用','计算机基础及MS Office应用','计算机基础及Photoshop应用','网络安全素质教育','人工智能与大模型基础'],
+ 'ncre-2':['C语言程序设计','Java语言程序设计','Access数据库程序设计','C++语言程序设计','MySQL数据库程序设计','Web程序设计','MS Office高级应用与设计','Python语言程序设计','WPS Office高级应用与设计','openGauss数据库程序设计','CAD设计与综合应用'],
+ 'ncre-3':['网络技术','数据库技术','信息安全技术','嵌入式系统开发技术','Linux应用与开发技术'],
+ 'ncre-4':['网络工程师','数据库工程师','信息安全工程师','嵌入式系统开发工程师','Linux应用与开发工程师']
+})){
+ const t=CERT_TEMPLATES.find(x=>x.id===key)
+ t.selectPapers=options
+ t.subjects=options.slice(0,1)
+}
+const professional=reviewed.acca
+professional.selectPapers=[...professional.subjects,'高级税务（ATX）','高级审计与鉴证（AAA）']
+professional.subjects=professional.subjects.slice(0,-2)
+professional.tips='按实际报考阶段选科。现行战略专业阶段另选两门选修科目，改革后的安排请按适用考季核对。'
+// Shared display levels for the catalog and the horizontal certificate tree.
+for(const [rank,ids] of [
+ [1,'air-student'],
+ [2,'air-ppl air-sport air-mpl visa cn-visa dalf registered-dietitian-tech'],
+ [3,'air-cpl air-ir econ-high sw-high registered-dietitian ba-award'],
+ [4,'air-atpl air-fi ma-award'],
+ [5,'phd-award']
+])for(const id of ids.split(' ')){
+ const entry=CERT_TEMPLATES.find(x=>x.id===id)
+ if(entry)entry.stage=rank
+}
+export const legacyLevels={}
+for(const [base,ids,levels,title,short,papers] of [
+ ['jlpt',['jlpt-3-extra','jlpt-2-extra','jlpt-1-extra','jlpt-n2','jlpt-n1'],['N5','N4','N3','N2','N1'],'日本语能力测试合格证书（JLPT）','JLPT',['语言知识（文字、词汇、语法）','阅读','听力']],
+ ['dele',['dele-a1','dele-a2','dele-b1','dele-b2','dele-c1','dele-c2'],['A1','A2','B1','B2','C1','C2'],'西班牙语水平证书（DELE）','DELE',['阅读理解','听力理解','书面表达与互动','口头表达与互动']],
+ ['delf',['delf-a1','delf-a2','delf-b1','delf'],['A1','A2','B1','B2'],'法语学习文凭（DELF）','DELF',['听力理解','阅读理解','书面表达','口头表达']],
+ ['dalf',['dalf','dalf-c2'],['C1','C2'],'法语高级文凭（DALF）','DALF',['听力理解','阅读理解','书面表达','口头表达']]
+]){
+ const rows=ids.map(id=>CERT_TEMPLATES.find(t=>t.id===id))
+ const t=reviewed[base]||rows[0]
+ const next=[...new Set(rows.flatMap(x=>x.next||[]).filter(id=>!ids.includes(id)))]
+ ids.forEach((id,i)=>{if(id!==base)legacyLevels[id]=[base,levels[i]]})
+ for(const old of rows)if(old!==t)CERT_TEMPLATES.splice(CERT_TEMPLATES.indexOf(old),1)
+ Object.assign(t,{id:base,levels,name:title,shortName:short,examName:title.replace('合格证书',''),subjects:papers,next,stage:base==='dalf'?2:1,languageOrder:base==='dalf'?2:1,aliases:[short,...levels.map(l=>short+' '+l),...rows.map(x=>x.name)],tips:'按原件选择等级和实际考试日期。',requires:{manual:true,note:'核对考点、场次及报考等级。'},exam:{months:base==='jlpt'?[7,12]:[],note:'按等级和考点公告核实',registrationNote:'请选择报考等级'},when:base==='jlpt'?'7、12 月参考':'以考点公告为准'})
+}
+for(const t of CERT_TEMPLATES)for(const key of ['next','outcomes'])if(t[key])t[key]=[...new Set(t[key].map(id=>legacyLevels[id]?.[0]||id).filter(id=>id!==t.id))]
+// No missing or text-only rule may silently qualify as eligible.
+for(const t of CERT_TEMPLATES){
+ if(t.documentOnly||t.id==='bar'||t.requires&&Object.keys(t.requires).some(k=>k!=='note'))continue
+ t.requires={manual:true,note:t.requires?.note||t.exam?.registrationNote||t.exam?.note||'尚未配置可自动判断的条件，请核对当年报名公告。'}
+}
+for(const d of DOMAINS)d.certificateCount=CERT_TEMPLATES.filter(t=>t.domainId===d.id).length
 export const DOMAIN_MAP = Object.fromEntries(DOMAINS.map(d => [d.id, d]));
 export const TEMPLATE_MAP = Object.fromEntries(CERT_TEMPLATES.map(t => [t.id, t]));
 export const templatesByDomain = (domainId) => CERT_TEMPLATES.filter(t => t.domainId === domainId);
 export const templatesByLanguageGroup = (groupId) => CERT_TEMPLATES
   .filter(t => t.domainId === 'language' && (t.languageGroup || 'other') === groupId);
 
+
+export function installDomains(profile={}){
+ for(let i=DOMAINS.length-1;i>=0;i--)if(DOMAINS[i].userDefined){
+ delete DOMAIN_MAP[DOMAINS[i].id];DOMAINS.splice(i,1)
+ }
+ for(const x of Array.isArray(profile.customDomains)?profile.customDomains:[]){
+ if(!/^field_[a-z0-9-]+$/.test(x?.id)||DOMAIN_MAP[x.id]||typeof x.name!=='string')continue
+ const d={id:x.id,name:x.name.slice(0,30),color:'#227874',blurb:'自定义证件与考试',userDefined:true,certificateCount:0}
+ DOMAINS.push(d);DOMAIN_MAP[x.id]=d
+ }
+}
+export function makeDomain(name){
+ name=name.trim()
+ if(!name||DOMAINS.some(d=>d.name===name))return null
+ return {name:name.slice(0,30),id:'field_'+crypto.randomUUID()}
+}
+export const domainCreator='<div class="ct-actions"><input class="input" maxlength="30" data-field-name placeholder="自定义领域名称"><button type="button" data-add-field class="btn btn--secondary">＋ 新增领域</button></div>'
+
+export function domainInput(root){return root.querySelector('[data-field-name]')}
+export function domainAddButton(root){return root.querySelector('[data-add-field]')}

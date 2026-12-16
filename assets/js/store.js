@@ -1,13 +1,89 @@
+import {legacyLevels} from './seed.js'
+import {addYears as shiftYears,parseDate as parseDay} from './utils.js'
+function reconcileResults(state){
+ const docs=state.certificates
+ for(const c of docs){
+  const t=TEMPLATE_MAP[c.templateId]
+  if(!t?.proofFor)continue
+  const parents=docs.filter(x=>!x.archived&&x.templateId===t.proofFor).sort((a,b)=>String(b.issuedOn).localeCompare(String(a.issuedOn)))
+  const today=toISODate(new Date())
+  const parent=parents.find(p=>p.issuedOn<=today&&(!p.registrationEnd||p.registrationEnd>today))
+  c.parentDocumentId=parent?.id||''
+  const end=parents.map(p=>p.registrationEnd).filter(x=>x&&x<=today).sort().pop()
+  const dates=(c.subjects||[]).filter(x=>x.date&&x.status!=='未通过'&&x.status!=='免考').map(x=>x.date)
+  const date=dates.sort()[0]||c.examDate||c.issuedOn
+  const old=c.templateId==='sec-qual'&&date&&date<'2022-07-08'
+  c.validityType=old?'long':parent?'manual':'fixed'
+  c.validityYears=t.validity.years
+  c.ceRequired=false
+  if(!c.manualExpiry){
+    c.expiresOn=parent||old||!parseDay(date)?'':toISODate(shiftYears(parseDay(end&&end>date?end:date),c.validityYears))
+    c.subjectDeadlines=(c.subjects||[]).filter(r=>r.name&&r.status!=='未通过'&&r.status!=='免考').map(r=>{
+      const at=r.date||c.examDate||c.issuedOn
+      const exempt=c.templateId==='sec-qual'&&at<'2022-07-08'
+      return {name:r.name,date:parent||exempt||!parseDay(at)?'':toISODate(shiftYears(parseDay(end&&end>at?end:at),c.validityYears))}
+    })
+    const dates=c.subjectDeadlines.map(x=>x.date).filter(Boolean).sort()
+    if(dates.length){c.expiresOn=dates[0];c.validityType='fixed'}
+  }
+ }
+}
+function syncDriver(c){
+ if(!/^license-(a|b|c1|c2|c5|d)$/.test(c.templateId)||!c.renewalLadder)return
+ const n=(c.renewals||[]).filter(r=>r.date&&r.effective!==false).length
+ if(c.baseStage==null)c.baseStage=c.renewalStage||0
+ c.renewalStage=Math.min(2,c.baseStage+n)
+ c.validityYears=c.renewalLadder[c.renewalStage].years
+ const expiry=(c.renewals||[]).filter(r=>r.date&&r.effective!==false).sort((a,b)=>a.date.localeCompare(b.date)).at(-1)?.validUntil
+ c.expiresOn=expiry||computeExpiry(c)
+}
+import {recordData,pays} from './records.js'
+import {evaluate,paperStates} from './results.js'
+function syncPassed(s,exam){
+ const t=TEMPLATE_MAP[exam.templateId]
+ if(!t||t.documentOnly||t.examOnly||exam.status==='cancelled')return
+ const all=exam.subjects||[]
+ const passed=evaluate(t,all).passed
+ const states=paperStates(t,all)
+ const rows=t.choices?all.filter((r,i)=>states[i]==='通过'&&t.choices.includes(r.name)):all
+ const current=s.certificates.find(c=>c.id===exam.resultCertId)
+ if(!passed&&(!t.choices||!rows.length)){
+ if(exam.autoPassed&&exam.status==='passed')exam.status='preparing'
+ exam.autoPassed=false
+ if(current?.pendingExam===exam.id){
+ s.certificates=s.certificates.filter(c=>c!==current)
+ delete exam.resultCertId
+ }
+ return
+ }
+ if(passed)exam.status='passed'
+ else if(exam.autoPassed)exam.status='preparing'
+ exam.autoPassed=passed
+ if(current){if(t.choices&&current.pendingExam===exam.id)Object.assign(current,{subjects:rows,level:rows.map(x=>x.name).join(' · '),examScore:evaluate(t,rows).total,attachments:exam.attachments||[]});return}
+ const date=rows.map(r=>r.date).filter(Boolean).sort().pop()||(!exam.dateEstimated&&exam.targetDate)||''
+ const existing=s.certificates.find(c=>!c.archived&&c.templateId===t.id&&(!t.choices||c.level===rows.map(x=>x.name).join(' · '))&&date&&(c.examDate||c.issuedOn)===date&&!s.exams.some(e=>e.resultCertId===c.id))
+ if(existing){exam.resultCertId=existing.id;return}
+ const cert=makeCertificate(t,{holder:s.profile.name,level:t.choices||t.selectPapers?rows.map(x=>x.name).join(' · '):exam.languageLevel||'',issuedOn:date||toISODate(new Date()),attachments:exam.attachments||[],notes:t.choices?'按已通过的科目生成，仍需核实成绩证明。':'全科通过自动生成。请按实际证书核对发证日期、编号和后续认定要求。'})
+ Object.assign(cert,{pendingExam:exam.id,examDate:date,examScore:t.choices?evaluate(t,rows).total:exam.score,subjects:rows,rank:exam.rank,scoreSource:exam.scoreSource})
+ s.certificates.unshift(cert)
+ exam.resultCertId=cert.id
+}
+import {duesDate} from './checks.js'
 import {syncClock} from './nationality.js';
 import {documents,educationLevel,mergeEducationLevel} from './history.js';
 function syncResult(s,c,input){
+ Object.assign(c,recordData(input))
+ for(const key of ['subjects','rank','scoreSource','examScore','examDate','firstOn'])if(input[key]!==undefined)c[key]=input[key]
  const tpl=TEMPLATE_MAP[c.templateId];
+ if((tpl?.choices||tpl?.selectPapers)&&input.subjects?.length)c.level=input.subjects.map(x=>x.name).join(' · ')
+ if(tpl?.monthly&&pays(c)&&c.feeNext===undefined)c.feeNext=duesDate(c,tpl,toISODate(new Date()))
  if(!tpl||tpl.examOnly||tpl.documentOnly||input.examScore===undefined)return;
  const score=String(input.examScore??'').trim();
  let exam=s.exams.find(e=>e.resultCertId===c.id&&e.templateId===tpl.id);
+ if(exam&&tpl.choices&&exam.subjects?.some(r=>!input.subjects?.some(a=>a.name===r.name)))return
  if(!exam&&input.sourceExamId)exam=s.exams.find(e=>e.id===input.sourceExamId&&e.templateId===tpl.id);
- if(!exam&&!score)return;
- const date=input.examDate||(['hsk','gre','gmat'].includes(tpl.id)?c.issuedOn:'');
+ if(!exam&&!score&&!input.rank&&!input.subjects?.some(x=>x.score||x.status&&x.status!=='自动'))return;
+ const date=input.examDate||c.issuedOn;
  if(!exam){
    const matches=s.exams.filter(e=>e.templateId===tpl.id&&!e.resultCertId&&
       (['idea','preparing','registered'].includes(e.status)&&(!e.targetDate||e.dateEstimated||e.targetDate<=toISODate(new Date()))||
@@ -16,8 +92,10 @@ function syncResult(s,c,input){
  }
  if(!exam){exam=makeExam(tpl,{status:'completed'});s.exams.unshift(exam)}
  exam.resultCertId=c.id;
+ if(tpl.levels?.length)exam.languageLevel=tpl.levels.find(x=>c.level?.split(' · ').includes(x))||exam.languageLevel||''
  if(!exam.linkedCertId)exam.linkedCertId=c.id;
- exam.score=score;
+ Object.assign(exam,{score,subjects:c.subjects||[],rank:c.rank||'',scoreSource:c.scoreSource||''})
+ if(input.passed)exam.status='passed'
  if(!['passed','failed'].includes(exam.status))exam.status='completed';
  exam.targetDate=date||(!exam.dateEstimated&&exam.targetDate<=toISODate(new Date())?exam.targetDate:'');
  exam.dateEstimated=false;exam.updatedAt=new Date().toISOString()
@@ -56,7 +134,7 @@ import {
   emptyState, SCHEMA_KEY, APP_VERSION, makeCertificate, makeExam, computeExpiry,
 } from './model.js';
 import { buildSampleState } from './sample.js';
-import { uid, downloadFile, toISODate } from './utils.js';
+import { uid, toISODate } from './utils.js';
 import { DOMAIN_MAP, TEMPLATE_MAP } from './seed.js';
 import { makeEducation, makeWork } from './profile.js';
 
@@ -75,6 +153,36 @@ function migrate(raw) {
     exams: Array.isArray(raw.exams) ? raw.exams : [],
     feedback: Array.isArray(raw.feedback) ? raw.feedback : [],
   };
+  for(const c of [...state.certificates,...state.exams]){
+    const legacy=legacyLevels[c.templateId]
+    if(legacy){
+      const [id,level]=legacy
+      c.templateId=id
+      if(state.exams.includes(c))c.languageLevel=level
+      else if(!c.level?.includes(level))c.level=[level,c.level].filter(Boolean).join(' · ')
+      if(/JLPT|DELE|DELF|DALF/.test(c.name||''))c.name=TEMPLATE_MAP[id].name
+    }else if(['delf','dalf'].includes(c.templateId)&&!c.languageLevel&&!c.level){
+      const grade=c.name?.match(/(?:DELF|DALF) ([ABC][12])/i)?.[1]
+      if(grade)c[state.exams.includes(c)?'languageLevel':'level']=grade
+    }
+    if(c.templateId==='fund-qual'&&c.subjects)for(const r of c.subjects){
+      if(r.name==='选考科目'&&!r.score)r.name=TEMPLATE_MAP[c.templateId].choices[c.level?.includes('科目三')?2:1]
+    }
+    const currentTemplate=TEMPLATE_MAP[c.templateId]
+    if(currentTemplate?.previousTitle&&currentTemplate.previousTitle===c.name)c.name=currentTemplate.name
+    if(c.templateId==='food-safety-auditor'){
+      c.domainId='quality'
+      if(state.exams.includes(c))c.templateId='iso-22000-exam'
+      if(c.name==='食品安全管理体系审核员（FSMS）')c.name=TEMPLATE_MAP[c.templateId].name
+    }
+    if(c.templateId==='party-ccp-trainee'){c.templateId='party-ccp';c.phase='预备党员';c.phaseDate=c.issuedOn;c.name='中国共产党 · 发展与党员身份'}
+    if(c.templateId==='license-e'){
+      const type=/航线运输|ATPL/i.test(c.level)?'atpl':/商用|CPL/i.test(c.level)?'cpl':/私用|PPL/i.test(c.level)?'ppl':null
+      c.templateId=type?'air-'+type:null
+      c.name=type?TEMPLATE_MAP[c.templateId].name:'飞行执照（请核对具体类别）'
+      if(!type)c.reviewNote='原记录未给出执照种类，保留原有资料，请编辑选择实际执照。'
+    }
+  }
   state.certificates=state.certificates.filter(c=>{
     const tpl=TEMPLATE_MAP[c.templateId];
     if(!tpl?.examOnly)return true;
@@ -83,6 +191,10 @@ function migrate(raw) {
     }
     return false;
   });
+  for(const e of Array.isArray(state.profile.educations)?state.profile.educations:[]){
+    const m=String(e.entranceScore||'').match(/^\s*(\d+(?:\.\d+)?)\s*分?\s*[/，,、 ]+\s*(?:全省|省|排名|位次|第)*\s*[:：]?\s*(\d+)\s*名?$/)
+    if(m&&!e.entranceRank){e.legacyScore=e.entranceScore;e.entranceScore=m[1];e.entranceRank=m[2]}
+  }
   // 逐条证件补默认字段
   state.certificates = state.certificates.map((c) => ({
     number: '',
@@ -151,7 +263,12 @@ function migrate(raw) {
   };
   if (!Array.isArray(state.profile.educations)) state.profile.educations = [];
   if (!Array.isArray(state.profile.works)) state.profile.works = [];
+  for(const w of state.profile.works)if(w?.field==='civil'){
+    w.legacyField='civil';w.field='other';w.unitType ||= '国家机关'
+  }
+  if(!Array.isArray(state.profile.interests))delete state.profile.interests;
   state.schemaVersion = APP_VERSION;
+  reconcileResults(state);
   return state;
 }
 
@@ -161,12 +278,20 @@ const PEOPLE='certtrail:people-v1',ACTIVE='certtrail:active-v1';
 function people(){
  const list=safeLocalGet(PEOPLE);
  const rows=Array.isArray(list)?list.filter(x=>x&&typeof x.id==='string'&&/^person_[a-z0-9_-]+$/i.test(x.id)&&typeof x.name==='string'):[];
- return [{id:'main',name:list?.find?.(p=>p?.id==='main')?.name||''},...rows]
+ if(rows.length&&!list.some(p=>p?.id==='main'))return rows
+ return [{id:'main',name:list?.find?.(p=>p?.id==='main')?.name||'',alias:list?.find?.(p=>p?.id==='main')?.alias},...rows]
 }
 class Store {
   get storageKey(){return this.person==='main'?SCHEMA_KEY:SCHEMA_KEY+':'+this.person}
   people(){
-    return people().map((p,i)=>({...p,name:(p.id===this.person?this.state.profile.name:p.name)||'个人档案 '+(i+1)}))
+    return people().map((p,i)=>({...p,name:p.alias||(p.id===this.person?this.state.profile.name:p.name)||'个人档案 '+(i+1),version:p.version}))
+  }
+  renamePerson(label){
+    const rows=people(),row=rows.find(p=>p.id===this.person)
+    if(!row||this.demo||this.switching||!label.trim())return false
+    row.alias=label.trim()
+    delete row.version
+    return safeLocalSet(PEOPLE,rows)
   }
   rememberName(){
     const rows=people(),p=rows.find(x=>x.id===this.person);
@@ -175,7 +300,8 @@ class Store {
     p.name=this.state.profile.name||'';
     return safeLocalSet(PEOPLE,rows)
   }
-  async selectPerson(id,name=''){
+  async selectPerson(id,name='',initialState=null){
+    if(this.demo)throw Error('请先退出示例。');
     if(this.switching)return false;
     this.switching=true;
     try{
@@ -185,10 +311,10 @@ class Store {
       if(id==='new'){
         if(!name.trim())throw Error('请填写姓名');
         id='person_'+crypto.randomUUID();
-        const initial=emptyState();initial.profile.name=name.trim();
+        const initial=initialState||emptyState();if(!initialState)initial.profile.name=name.trim();
         const key=SCHEMA_KEY+':'+id;
         try{await dbSet(key,initial)}catch{if(!safeLocalSet(key,initial))throw Error('本地空间不足，无法创建档案。')}
-        rows.push({id,name:name.trim()});
+        rows.push({id,name:name.trim(),version:initialState?new Date().toLocaleString():''});
         if(!safeLocalSet(PEOPLE,rows))throw Error('无法保存人员列表，请检查本地存储。')
       }
       if(!rows.some(p=>p.id===id)||!safeLocalSet(ACTIVE,id))throw Error('无法切换档案，请检查本地存储。');
@@ -209,7 +335,7 @@ class Store {
 
   async load() {
     const selected=safeLocalGet(ACTIVE);
-    this.person=people().some(p=>p.id===selected)?selected:'main';
+    this.person=people().some(p=>p.id===selected)?selected:people()[0].id;
     try {
       const raw = await dbGet(this.storageKey);
       this.state = migrate(raw);
@@ -248,6 +374,7 @@ class Store {
   apply(mutator, action = 'change', { silent = false, snapshot = null } = {}) {
     const before = snapshot || structuredCloneSafe(this.state);
     mutator(this.state);
+    reconcileResults(this.state);
     if (!snapshot) {
       this.history.push({ action, state: before });
       if (this.history.length > 60) this.history.shift();
@@ -289,11 +416,12 @@ class Store {
   /** 防抖写入，避免拖动滑块时疯狂写库 */
   persist() {
     clearTimeout(this._saveTimer);
-    if(this.state.certificates.some(c=>c.attachments?.length)&&!this._saving){this.flush();return}
+    if((this.state.certificates.some(c=>c.attachments?.length)||this.state.exams.some(e=>e.attachments?.length))&&!this._saving){this.flush();return}
     this._saveTimer = setTimeout(() => this.flush(), 220);
   }
 
   async flush() {
+    if(this.demo)return true;
     clearTimeout(this._saveTimer);
     while(this._saving)await this._saving;
     const key=this.storageKey,state=this.state;
@@ -301,7 +429,7 @@ class Store {
       this.rememberName();
       try {
         await dbSet(key,state);
-        if(state.certificates.some(c=>c.attachments?.length))safeLocalRemove(key);
+        if(state.certificates.some(c=>c.attachments?.length)||state.exams.some(e=>e.attachments?.length))safeLocalRemove(key);
         else safeLocalSet(key,state);
         return true
       }catch(err){
@@ -340,6 +468,7 @@ class Store {
       // 引导页收集的初始信息（出生日期 / 学历 / 工作）一并落库
       if (profile && typeof profile === 'object') {
         for(const k of ['nationality','otherNationality','fatherNationality','motherNationality'])if(profile[k]!==undefined)s.profile[k]=profile[k];
+        s.profile.customDomains=profile.customDomains||[];
         if (profile.birthDate !== undefined) s.profile.birthDate = profile.birthDate;
         if (profile.gender !== undefined) s.profile.gender = profile.gender;
         if (Array.isArray(profile.educations)) s.profile.educations = profile.educations;
@@ -349,9 +478,12 @@ class Store {
         const {id,issuedOn,number,level,instructorOn,renewalStage,attachments,educationId,nationalityRule,expiresOn,visaTerm,stayDays}=record;
         const tpl=TEMPLATE_MAP[id];
         if(!tpl || !s.profile.domains.includes(tpl.domainId))continue;
+        if(record.educationId&&s.certificates.some(c=>c.educationId===record.educationId&&c.templateId===id))continue;
         if(tpl.examOnly){
           const done=number.trim() || (issuedOn && issuedOn<toISODate(new Date()));
-          s.exams.push(makeExam(tpl,{targetDate:issuedOn,score:number,status:done?'completed':'preparing'}));
+          const existing=record.educationId&&s.exams.find(x=>x.templateId===id&&(x.educationId===record.educationId||!x.educationId&&x.targetDate===issuedOn));
+          if(existing){Object.assign(existing,{targetDate:issuedOn,score:number,educationId:record.educationId,gaokaoMode:record.gaokaoMode,gradProgram:record.gradProgram,studyMode:record.studyMode,subjects:record.subjects,rank:record.rank??existing.rank,scoreSource:record.scoreSource});continue}
+          s.exams.push({...makeExam(tpl,{...record,targetDate:issuedOn,score:number,status:record.passed?'passed':done?'completed':'preparing'}),educationId:record.educationId});
         }else {
           const c={...makeCertificate(tpl,{issuedOn,number,level,holder:name,renewalStage,attachments,expiresOn,manualExpiry:!!expiresOn,visaTerm,stayDays,instructorOn:level?.includes("教员等级")?instructorOn:""}),educationId,nationalityRule};
           s.certificates.push(c);syncResult(s,c,record)
@@ -363,7 +495,10 @@ class Store {
         const child=s.certificates.find(c=>c.templateId===record.id);
         if(parent&&child)child.parentDocumentId=parent.id
       }
-      for(const c of s.certificates)if(c.nationalityRule)syncClock(c,s.profile.birthDate);
+      for(const c of s.certificates){
+        for(const k of ['citizenshipId','residenceId','airParent','languageEvidence'])if(c[k]?.startsWith('new:'))c[k]=s.certificates.find(d=>d.templateId===c[k].slice(4))?.id||''
+        if(c.nationalityRule)syncClock(c,s.profile.birthDate)
+      }
       for(const x of custom){
         if(!s.profile.domains.includes(x.domainId))continue;
         if(x.exam)s.exams.push(makeExam(null,{name:x.name,domainId:x.domainId,notes:x.level,targetDate:x.issuedOn,score:x.number,status:x.number||x.issuedOn&&x.issuedOn<toISODate(new Date())?'completed':'preparing'}));
@@ -396,6 +531,7 @@ class Store {
     this.apply((s) => {
       const cert = s.certificates.find((c) => c.id === id);
       if (!cert) return;
+      if(cert.pendingExam&&patch.issuedOn)delete cert.pendingExam
       if(cert.educationId&&patch.issuedOn&&patch.issuedOn!==cert.issuedOn&&patch.educationId!==null){
         const e=s.profile.educations?.find(e=>e.id===cert.educationId);
         if(e){
@@ -413,6 +549,7 @@ class Store {
         }
       }
       Object.assign(cert,fields,{updatedAt:new Date().toISOString()});
+      if('renewalStage' in patch&&cert.baseStage!=null)cert.baseStage=Math.max(0,cert.renewalStage-(cert.renewals||[]).filter(x=>x.date&&x.effective!==false).length)
       syncResult(s,cert,patch);
       if(clockChanged)syncClock(cert,s.profile.birthDate);
       // 有效期相关字段变了，重算到期日
@@ -498,9 +635,10 @@ class Store {
       const cert = s.certificates.find((c) => c.id === certId);
       if (cert) {
         cert.renewals = cert.renewals || [];
+        syncDriver(cert);
         cert.renewals.push({ id: uid('ren'), date: toISODate(new Date()), ...record });
         cert.renewals.sort((a, b) => String(a.date).localeCompare(String(b.date)));
-        cert.expiresOn = computeExpiry(cert);
+        cert.expiresOn = computeExpiry(cert);syncDriver(cert);
       }
     }, 'renewal/add');
   }
@@ -510,7 +648,7 @@ class Store {
       const cert = s.certificates.find((c) => c.id === certId);
       if (cert) {
         cert.renewals = (cert.renewals || []).filter((r) => r.id !== recordId);
-        cert.expiresOn = computeExpiry(cert);
+        cert.expiresOn = computeExpiry(cert);syncDriver(cert);
       }
     }, 'renewal/remove');
   }
@@ -575,7 +713,7 @@ class Store {
     const tpl = input.templateId ? TEMPLATE_MAP[input.templateId] : null;
     const exam = makeExam(tpl || { id: input.templateId, ...input }, input);
     this.apply((s) => {
-      s.exams.unshift(exam);
+      s.exams.unshift(exam);syncPassed(s,exam);
       if (exam.domainId && !s.profile.domains.includes(exam.domainId) && DOMAIN_MAP[exam.domainId]) {
         s.profile.domains.push(exam.domainId);
       }
@@ -586,7 +724,12 @@ class Store {
   updateExam(id, patch) {
     this.apply((s) => {
       const exam = s.exams.find((e) => e.id === id);
-      if (exam) Object.assign(exam, patch, { updatedAt: new Date().toISOString() });
+      if(exam){
+        Object.assign(exam,patch,{updatedAt:new Date().toISOString()})
+        if('subjects' in patch)syncPassed(s,exam)
+        const cert=s.certificates.find(c=>c.id===exam.resultCertId)
+        if(cert&&'score' in patch)Object.assign(cert,{examDate:exam.targetDate,examScore:exam.score,subjects:exam.subjects,rank:exam.rank,scoreSource:exam.scoreSource})
+      }
     }, 'exam/update');
   }
 
@@ -703,12 +846,6 @@ class Store {
     return JSON.stringify(payload, null, 2);
   }
 
-  downloadBackup() {
-    const stamp = new Date().toISOString().slice(0, 10);
-    downloadFile(`证迹-备份-${stamp}.json`, this.exportJSON());
-    this.updateSettings({ lastBackupAt: new Date().toISOString() });
-  }
-
   async importJSON(text, { mode = 'replace' } = {}) {
     let parsed;
     try {
@@ -720,7 +857,7 @@ class Store {
     if (!data || !Array.isArray(data.certificates)) {
       throw new Error('文件格式不正确：缺少 certificates 字段');
     }
-    const incoming = migrate(data);
+    const incoming = migrate(data);incoming.onboarded=true;
 
     if (mode === 'merge') {
       const existing = new Set(this.state.certificates.map((c) => c.id));
@@ -744,33 +881,73 @@ class Store {
     return { added: incoming.certificates.length, exams: incoming.exams.length, mode: 'replace' };
   }
 
-  async resetAll({ keepSettings = true } = {}) {
-    const settings = keepSettings ? this.state.settings : emptyState().settings;
-    clearTimeout(this._saveTimer);
-    if(this._saving)await this._saving;
-    await dbDel(this.storageKey);
-    safeLocalRemove(this.storageKey);
-    this.state = { ...emptyState(), settings };
-    this.history.length = 0;
-    this.future.length = 0;
-    this.persist();
-    this.emit('reset');
+  async resetAll(){
+    if(this.demo||this.switching)throw Error('请先退出示例或等待切换完成')
+    const api=window.CertTrailAndroid
+    if(api?.calendarActive?.(this.person)){
+      await new Promise((resolve,reject)=>{
+        const done=()=>{
+          if(api.calendarActive(this.person))return
+          clearTimeout(timer);window.removeEventListener('ct-calendar',done);resolve()
+        }
+        const timer=setTimeout(()=>{window.removeEventListener('ct-calendar',done);reject(Error('请先在设置里停止日历同步，检查日历权限后重试'))},10000)
+        window.addEventListener('ct-calendar',done);api.calendarRemove(this.person)
+      })
+    }
+    const rows=people().filter(p=>p.id!==this.person)
+    clearTimeout(this._saveTimer)
+    while(this._saving)await this._saving
+    this._saveTimer=null;this.ready=false;
+    await dbDel(this.storageKey)
+    localStorage.removeItem(this.storageKey)
+    localStorage.removeItem('ct.alerts.'+this.person)
+    localStorage.removeItem('ct.checks.'+this.person)
+    window.CertTrailAndroid?.schedule(this.person,'{}')
+    if(rows.length){
+      localStorage.setItem(PEOPLE,JSON.stringify(rows))
+      localStorage.setItem(ACTIVE,JSON.stringify(rows[0].id))
+    }else{
+      for(const key of [PEOPLE,ACTIVE,'certtrail:notice-v1','ctAlertSent'])localStorage.removeItem(key)
+    }
+    this.state=emptyState()
+    this.history=[];this.future=[]
+    location.replace(location.pathname+location.search+'#/dashboard')
+    location.reload()
   }
 
-  /** 载入一份可直接体验的示例数据 */
-  loadSample() {
-    this.apply((s) => {
-      const sample = buildSampleState();
-      Object.assign(s, sample, { settings: { ...s.settings, ...sample.settings } });
-    }, 'sample/load');
+  async preview(){
+    if(this.demo||this.previewing)return;
+    this.previewing=true;
+    try{
+    if(!await this.flush())throw Error('快照保存失败，未切换');
+    this.demo=this.state;
+    this.state=buildSampleState();
+    this.history=[];this.future=[];
+    this.emit('preview')
+    }finally{this.previewing=false}
   }
+  async fork(data){
+    const copy=data?migrate(data):structuredCloneSafe(this.state);
+    copy.onboarded=true
+    if(data&&!this.state.onboarded&&!this.state.profile.name&&!this.state.certificates.length&&!this.state.exams.length&&!this.state.profile.educations?.length&&!this.state.profile.works?.length&&people().length===1){
+      const prev=this.state
+      this.state=copy
+      if(!await this.flush()){this.state=prev;throw Error('本机空间不足，未能导入')}
+      location.hash='#/dashboard';location.reload();return
+    }
+    if(await this.selectPerson('new',copy.profile.name||'新版本',copy)){
+      location.hash='#/dashboard';location.reload()
+    }
+  }
+
 }
 
 function structuredCloneSafe(obj) {
   if (globalThis.structuredClone&&obj?.certificates){
     // 附件正文是不可变字符串，历史快照仅复制元数据，避免反复复制大文件。
-    const lean={...obj,certificates:obj.certificates.map(c=>({...c,attachments:[]}))};
+    const lean={...obj,certificates:obj.certificates.map(c=>({...c,attachments:[]})),exams:(obj.exams||[]).map(e=>({...e,attachments:[]}))};
     const clone=structuredClone(lean);
+    clone.exams.forEach((e,i)=>{e.attachments=(obj.exams[i].attachments||[]).map(a=>({...a}))})
     clone.certificates.forEach((c,i)=>{c.attachments=(obj.certificates[i].attachments||[]).map(a=>({...a}))});
     return clone;
   }

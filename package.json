@@ -1,6 +1,6 @@
 {
   "name": "certtrail",
-  "version": "1.10.0",
+  "version": "1.20.0",
   "private": true,
   "type": "module",
   "description": "证迹 CertTrail —— 本地优先的开源证件维护与考取追踪应用",

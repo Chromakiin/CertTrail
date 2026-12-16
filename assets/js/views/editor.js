@@ -1,3 +1,6 @@
+import {recordFields,recordData} from '../records.js'
+import {suggestStage} from '../checks.js'
+import {readScores,fillResults,evaluate,recalculate} from '../results.js'
 import {nationalityForm,changeClock} from '../nationality.js';
 import {paperInput,bindPapers} from '../papers.js';
 import {ageOn} from '../profile.js';
@@ -193,10 +196,33 @@ export function renderCertEditor(cert = null, preset = {}) {
         const t=TEMPLATE_MAP[tplSel.value];
         form.elements.ceHoursPerCycle.closest('label').querySelector('.field__label').textContent='每周期'+(t?.ceUnit||'学时');
         const record=cert&&store.state.exams.find(e=>e.resultCertId===cert.id&&e.templateId===t?.id);
-        const info=t?.id===cert?.templateId?{...cert,examScore:record?.score,examDate:record?.targetDate}:{};
-        slot.innerHTML=parentField(t,store.state.certificates,cert?.parentDocumentId||preset.parentDocumentId)+direction(t,level||(pilot(t?.id)?(t.id==='caac-bvlos'?'超视距':'视距内'):''),false,cert?.instructorOn)+extraFields(t,info)+nationalityForm(t?.id,store.state.profile.birthDate,cert?.nationalityRule);
-        form.elements.number.closest('label').querySelector('.field__label').textContent=t?.id==='uom-real'?'实名登记标志':'证书编号';
-        form.elements.issuedOn.closest('label').querySelector('.field__label').firstChild.textContent=cert?.educationId&&t?.id===cert.templateId?'取证日期（同步毕业日）':['hsk','gre','gmat'].includes(t?.id)?'考试日期':t?.id==='caac-instructor'?'教员等级颁发或更新日期':t?.id==='uom-real'?'登记日期':'发证日期';
+        if(cert)form.elements.issuedOn.dataset.existing='1';
+        const info=cert&&t?.id===cert.templateId?{...cert,...(record?{subjects:record.subjects,rank:record.rank,scoreSource:record.scoreSource}:{}),examScore:record?.score??cert.examScore,examDate:record?.targetDate??cert.examDate}:{};
+        const docs=store.state.certificates.filter(c=>!c.archived&&c.id!==cert?.id)
+        const blocked=new Set([cert?.id].filter(Boolean))
+        for(let i=0;i<docs.length;i++){
+          const size=blocked.size
+          for(const c of docs)if(blocked.has(c.parentDocumentId))blocked.add(c.id)
+          if(size===blocked.size)break
+        }
+        const chosen=cert?.parentDocumentId||preset.parentDocumentId
+        const others=docs.filter(c=>!blocked.has(c.id))
+        const treeParent=others.length&&!t?.isVisa&&!t?.relatedTo&&!t?.proofFor&&!t?.proofId?`<details class="span-2" ${chosen?'open':''}><summary>关联上级证件（选填）</summary><select class="select" name="parentDocumentId" aria-label="上级证件"><option value="">自动归类</option>${others.map(c=>`<option value="${h(c.id)}" ${chosen===c.id?'selected':''}>${h([c.name,c.level,c.issuedOn].filter(Boolean).join(' · '))}</option>`).join('')}</select></details>`:''
+        slot.innerHTML=treeParent+parentField(t,docs,chosen)+direction(t,level||(pilot(t?.id)?(t.id==='caac-bvlos'?'超视距':'视距内'):''),false,cert?.instructorOn)+recordFields(t,t?.isVisa&&!cert?{...info,languageEvidence:preset.languageEvidence}:info,store.state.certificates,store.state.profile,store.state.exams)+extraFields(t,info)+nationalityForm(t?.id,store.state.profile.birthDate,cert?.nationalityRule);
+        if(cert&&t&&info.number&&!info.examScore&&info.subjects?.length&&evaluate(t,info.subjects).total===String(info.number)){
+          const prompt=document.createElement('div')
+          prompt.className='notice span-2'
+          prompt.innerHTML='<span>编号与分科合计相同，可能是旧版误填。请核对原件，原编号需自行补录。</span><button type="button" class="btn btn--secondary">移至总分并清空编号</button>'
+          prompt.querySelector('button').onclick=()=>{
+            if(form.elements.number.value!==String(info.number)||form.elements.examScore.value)return toast('字段已修改，请手动核对')
+            form.elements.number.value=''
+            recalculate(slot)
+            prompt.remove()
+          }
+          slot.prepend(prompt)
+        }
+        form.elements.number.closest('label').querySelector('.field__label').textContent=t?.fee?'组织或支部编号（选填）':t?.id==='uom-real'?'实名登记标志':'证书编号';
+        form.elements.issuedOn.closest('label').querySelector('.field__label').firstChild.textContent=t?.fee?'登记日期':cert?.educationId&&t?.id===cert.templateId?'取证日期（同步毕业日）':['hsk','gre','gmat'].includes(t?.id)?'考试日期':t?.id==='caac-instructor'?'教员等级颁发或更新日期':t?.id==='uom-real'?'登记日期':'发证日期';
         caption();
       };
       bindDirections(form,(id,value)=>{
@@ -225,7 +251,7 @@ export function renderCertEditor(cert = null, preset = {}) {
         panel.innerHTML='<button type="button" data-type="">手动录入</button>'+entryGroups(domainId,store.state.profile.nationality).map(({group,templates})=>{
           const items=templates.filter(t=>!t.examOnly&&t.id!=='caac-bvlos');
           if(!items.length)return '';
-          return `<details><summary>${h(group.name)} · ${items.length}</summary>${renderItems(items,t=>`<button type="button" data-type="${h(t.id)}">${pilot(t.id)?'民用无人驾驶航空器操控员执照（CAAC）':h(t.name)}</button>`)}</details>`;
+          return `<details><summary>${h(group.name)}${group.en?' · '+h(group.en):''} · ${items.length}</summary>${renderItems(items,t=>`<button type="button" data-type="${h(t.id)}">${pilot(t.id)?'民用无人驾驶航空器操控员执照（CAAC）':h(t.name)}</button>`)}</details>`;
         }).join('');
         tplSel.innerHTML = `<option value="">— 手动录入 —</option>` +
           list.map((t) => `<option value="${h(t.id)}" ${t.id === selected ? 'selected' : ''}>${h(t.name)}</option>`).join('');
@@ -239,7 +265,8 @@ export function renderCertEditor(cert = null, preset = {}) {
           return;
         }
         const bits = [];if(tpl.migration)bits.push(tpl.tips);
-        if(tpl.id==='caac-instructor')bits.push('颁发月后第 36 个日历月末届满');
+        if(tpl.id==='air-student')bits.push('颁发月后第 24 个日历月末届满');
+        else if(['caac-instructor','air-fi'].includes(tpl.id))bits.push('颁发月后第 36 个日历月末届满');
         else if(tpl.validity?.byAge)bits.push('按办证年龄核对');
         else if(tpl.validity?.type==='manual')bits.push('请核对证面期限');
         else if (tpl.validity?.type === 'long') bits.push('长期有效');
@@ -348,7 +375,7 @@ export function renderCertEditor(cert = null, preset = {}) {
         stageTitle.textContent = ladderIsAge ? '办理时的年龄段' : '证面期限';
         stageDesc.textContent = ladderIsAge
           ? '这类证件的期限由办证时的年龄决定，不是换发次数。选你这次办证时的年龄段，到期日自动按档位算。'
-          : '请选择证面有效期，换发次数不能单独决定年限。';
+          : '按初次领证和本次发证日期预估。各记分周期未记满 12 分时，通常为 6 年、10 年、长期，可按证面修正。';
         const idx = Math.max(0, Math.min(Number(stageInput.value) || 0, activeLadder.length - 1));
         stageSeg.innerHTML = activeLadder.map((s, i) => `
           <button type="button" class="seg__item ${i === idx ? 'is-active' : ''}" data-stage="${i}">
@@ -356,6 +383,7 @@ export function renderCertEditor(cert = null, preset = {}) {
             <span class="seg__sub">${s.years ? `${s.years} 年` : '长期'}</span>
           </button>`).join('');
         const cur = activeLadder[idx];
+        if(/^license-(a|b|c1|c2|c5|d)$/.test(tplSel.value))form.elements.validityYears.value=cur.years||'';
         stageHint.innerHTML = cur.years
           ? `${ic('info', { size: 13 })} 当前档位「${h(cur.label)}」，本阶段有效期 ${cur.years} 年。`
           : `${ic('check', { size: 13 })} 当前档位「${h(cur.label)}」为长期有效，此后无需再换证。`;
@@ -364,7 +392,7 @@ export function renderCertEditor(cert = null, preset = {}) {
       stageSeg?.addEventListener('click', (e) => {
         const btn = e.target.closest('[data-stage]');
         if (!btn) return;
-        stageInput.value = btn.getAttribute('data-stage');
+        stageInput.value = btn.getAttribute('data-stage');stageInput.dataset.manual=tplSel.value;
         paintStages();
         syncExpiry();
       });
@@ -388,7 +416,7 @@ export function renderCertEditor(cert = null, preset = {}) {
       if(TEMPLATE_MAP[initialTpl]?.isVisa)form.elements.expiresOn.closest('details').open=true;
       const oldPilot=pilot(initialTpl)&&/^民用无人机驾驶员执照（多旋翼·/.test(cert?.name||'');
       if(oldPilot)form.elements.name.value=TEMPLATE_MAP[initialTpl].name;
-      paint(oldPilot&&!cert.level?'多旋翼 · '+(initialTpl==='caac-bvlos'?'超视距':'视距内'):cert?.level);
+      paint(oldPilot&&!cert.level?'多旋翼 · '+(initialTpl==='caac-bvlos'?'超视距':'视距内'):cert?.level||preset.level);
       let previous=TEMPLATE_MAP[initialTpl];
       function switchType(){
         const next=TEMPLATE_MAP[tplSel.value];
@@ -428,6 +456,13 @@ export function renderCertEditor(cert = null, preset = {}) {
         form.querySelector(`[name="${n}"]`)?.addEventListener('input', syncExpiry);
         form.querySelector(`[name="${n}"]`)?.addEventListener('change', syncExpiry);
       });
+      for(const event of ['input','change'])form.addEventListener(event,e=>{
+        if(!/^license-(a|b|c1|c2|c5|d)$/.test(tplSel.value))return
+        if(!['firstOn','issuedOn'].includes(e.target.name)||stageInput.dataset.manual===tplSel.value)return
+        const stage=suggestStage(form.elements.firstOn?.value,form.elements.issuedOn.value)
+        if(stage==null||!activeLadder)return
+        stageInput.value=stage;paintStages();syncExpiry()
+      })
       function syncIssueAge(){
         if(!ladderIsAge||!form.elements.issuedOn.value)return;
         const age=ageOn(store.state.profile.birthDate,new Date(form.elements.issuedOn.value+'T00:00:00'));
@@ -442,10 +477,12 @@ export function renderCertEditor(cert = null, preset = {}) {
 
       bindPapers(form,()=>({files,fill(values){
         const filled=[];
+        if(tplSel.value==='id-card')values.number=values.identityNumber||''
+        fillResults(form,values)
         if(!values.issuer&&values.school)values.issuer=values.school;
-        for(const key of ['name','number','holder','issuer','issuedOn','expiresOn']){
+        for(const key of ['name','number','holder','issuer','issuedOn','examDate','expiresOn']){
           const el=form.elements[key];
-          if(!values[key]||el.value.trim())continue;
+          if(!el||!values[key]||el.value.trim()&&el.dataset.suggested!==el.value&&!(key==='issuedOn'&&!cert&&!el.dataset.touched&&el.value===toISODate(today())))continue;
           if(key==='expiresOn'){
             if(values[key]<form.elements.issuedOn.value)continue;
             if(form.elements.validityType.value==='long')form.elements.validityType.value='manual';
@@ -468,6 +505,8 @@ export function renderCertEditor(cert = null, preset = {}) {
           form.querySelector('[name="name"]')?.focus();
           return;
         }
+        if(data.registrationEnd&&data.registrationEnd<data.issuedOn){toast('离职或注销日期不能早于登记日期');return}
+        if(data.firstOn&&data.firstOn>data.issuedOn){toast('初次领证日期不能晚于本次发证日期');return}
         if (!data.issuedOn) {
           toast('请填写发证日期', { type: 'err' });
           form.querySelector('[name="issuedOn"]')?.focus();
@@ -503,8 +542,9 @@ export function renderCertEditor(cert = null, preset = {}) {
           templateId: form.querySelector('[name="_template"]').value || null,
           reviewNote:'',
         };
+        Object.assign(payload,recordData(data),readScores(form),{firstOn:data.firstOn||''});
         if(data.examScore!==undefined){payload.examScore=data.examScore.trim();payload.examDate=data.examDate||''}
-        payload.visaTerm=data.visaTerm||'';payload.stayDays=data.stayDays||'';
+        payload.languageEvidence=data.languageEvidence||'';payload.visaTerm=data.visaTerm||'';payload.stayDays=data.stayDays||'';
         payload.renewalLadder = activeLadder || null;
 
         /* 表单上的"上次签注日期"是一个单值，落到数据层要变成 renewals 里的一条。
@@ -548,7 +588,7 @@ export function renderCertEditor(cert = null, preset = {}) {
           store.deleteCertificate(cert.id);
           toast('已删除，可 Ctrl+Z 撤销', { type: 'info' });
           close();
-          if (location.hash.startsWith('#/certs/')) location.hash = '#/certs';
+          if (location.hash.startsWith('#/cert/')) location.hash = '#/certs';
         }
       });
     },

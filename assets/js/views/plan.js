@@ -11,6 +11,9 @@ import { icon, domainIcon } from '../icons.js';
 const KIND_META = {
   check:{label:'复核',icon:'calendar',color:'var(--accent)'},
   nationality:{label:'国籍提醒',icon:'calendar',color:'var(--accent)'},
+  dues:{label:'组织缴费',icon:'calendar',color:'var(--accent)'},
+  activity:{label:'组织生活',icon:'book',color:'var(--accent)'},
+
   expiry: { label: '到期', icon: 'calendar', color: 'var(--danger)' },
   renewal: { label: '续期/签注', icon: 'refresh', color: 'var(--warn)' },
   ce: { label: '继续教育', icon: 'book', color: 'var(--accent)' },
@@ -180,7 +183,7 @@ export function render(ctx) {
         </p>
       </div>
       <div class="page-head__actions">
-        <button class="btn btn--secondary" data-act="export-ics">${ic('download', { size: 15 })}导出日历</button>
+        <button class="btn btn--secondary" data-act="export-ics">${ic('download', { size: 15 })}导出日历</button><small>含考试与维护事项名称。手动导入后请核对提醒。<a href="#/settings">设置系统通知与日历</a></small>
       </div>
     </div>
 
@@ -208,7 +211,18 @@ function toICSDate(d) {
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
 }
 
-function buildICS(events) {
+import {exams,leads} from '../reminders.js'
+const escapeICS=s=>String(s).replace(/([\\;,])/g,'\\$1').replace(/\r\n?|\n/g,'\\n')
+function fold(s){
+ let out='',n=0
+ for(const c of s){
+ const bytes=new TextEncoder().encode(c).length
+ if(n+bytes>75){out+='\r\n ';n=1}
+ out+=c;n+=bytes
+ }
+ return out
+}
+export function buildICS(events) {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -216,27 +230,23 @@ function buildICS(events) {
     'CALSCALE:GREGORIAN',
     'X-WR-CALNAME:证迹 · 证件维护',
   ];
+  const seen=new Map()
   for (const ev of events) {
     const d = ev.date;
-    const end = new Date(d.getTime() + 86400000);
-    lines.push(
-      'BEGIN:VEVENT',
-      `UID:${ev.kind}-${ev.certId}-${toICSDate(d)}@certtrail`,
-      `DTSTAMP:${toICSDate(new Date())}T000000Z`,
-      `DTSTART;VALUE=DATE:${toICSDate(d)}`,
-      `DTEND;VALUE=DATE:${toICSDate(end)}`,
-      `SUMMARY:${ev.title.replace(/[,;]/g, ' ')}`,
-      `DESCRIPTION:${(ev.meta || '')} 由证迹生成`.replace(/[,;]/g, ' '),
-      'BEGIN:VALARM',
-      'TRIGGER:-P30D',
-      'ACTION:DISPLAY',
-      `DESCRIPTION:${ev.title.replace(/[,;]/g, ' ')}`.replace(/[,;]/g, ' '),
-      'END:VALARM',
-      'END:VEVENT'
-    );
+    const base=ev.kind+'-'+ev.certId+(ev.title.startsWith('教员等级到期 · ')?'-teacher':'')
+    const count=(seen.get(base)||0)+1
+    seen.set(base,count)
+    const title=escapeICS(ev.title)
+    const timed=['expiry','exam','nationality','dues','check'].includes(ev.kind)
+    lines.push('BEGIN:VEVENT',`UID:${escapeICS(base+'-'+count)}@certtrail`,
+      'DTSTAMP:'+new Date().toISOString().slice(0,19).replace(/[-:]/g,'')+'Z',
+      (timed?'DTSTART:':'DTSTART;VALUE=DATE:')+toICSDate(d)+(timed?'T090000':''),
+      ...(timed?['DURATION:PT15M','TRANSP:TRANSPARENT']:[]),'SUMMARY:'+title,'DESCRIPTION:'+escapeICS(ev.meta||'由证迹生成'))
+    for(const n of timed?leads:[30])lines.push('BEGIN:VALARM','TRIGGER:-P'+n+'D','ACTION:DISPLAY','DESCRIPTION:'+title,'END:VALARM')
+    lines.push('END:VEVENT')
   }
   lines.push('END:VCALENDAR');
-  return lines.join('\r\n');
+  return lines.map(fold).join('\r\n')+'\r\n';
 }
 
 /* ══ 交互 ══ */
@@ -260,7 +270,15 @@ export function mount({ root, app, render: rerender, store: s }) {
       return;
     }
     if (act === 'export-ics') {
-      const events = store?.state ? summarize(store.state).events : [];
+      downloadCalendar(store);
+      return;
+    }
+  });
+}
+
+
+export function downloadCalendar(store){
+      const events = store?.state ? summarize(store.state).events.concat(exams(store.state)) : [];
       if (!events.length) {
         toast('还没有维护事项可以导出', { type: 'info' });
         return;
@@ -273,8 +291,4 @@ export function mount({ root, app, render: rerender, store: s }) {
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 4000);
       toast(`已导出 ${events.length} 个日历事件`, { type: 'ok' });
-      return;
-    }
-  });
 }
-

@@ -1,3 +1,6 @@
+import {recordFields,recordBoxes} from '../records.js'
+import {suggestStage} from '../checks.js'
+import {scores,readScores,fillResults} from '../results.js'
 import {nationalityForm,changeClock,nationalityFields,readCitizenship} from '../nationality.js';
 import {educationLevel,mergeEducationLevel,adjacent,eduExtras,partTime,jobFields,fields,refreshWizard,meaningful,documents} from '../history.js';
 import {schoolInput,schoolTags,bindSchools} from '../schools.js';
@@ -11,10 +14,10 @@ import {extraFields,bindExtraFields,parentField,renderItems,entryGroups,directio
  * 四步走，但都可以跳过。基础档案（出生日期 / 学历含入学考试 / 工作经历）
  * 是后续资格门槛判定的唯一来源：填了之后目录和考试页都会按档案筛。
  */
-import { DOMAINS, DOMAIN_MAP, templatesByDomain, templatesByDomainGroup, TEMPLATE_MAP } from '../seed.js';
+import { installDomains,makeDomain,domainCreator,domainInput, DOMAINS, DOMAIN_MAP, templatesByDomain, templatesByDomainGroup, TEMPLATE_MAP } from '../seed.js';
 import {
   makeEducation, makeWork, EDUCATION_LEVELS, ENTRANCE_EXAMS, WORK_FIELDS,
-  MAJOR_SUGGESTIONS, entranceOptionsFor,
+  majorList, entranceOptionsFor,
 } from '../profile.js';
 import { checkEligibility, eligibilityBadge } from '../eligibility.js';
 import { ic, h, toast } from '../ui.js';
@@ -49,6 +52,8 @@ function infoOf(tplId) {
 
 /** 该证种按模板算出来的到期日（只用于预览提示） */
 function stageFor(t,issued){
+ const stage=suggestStage(infoOf(t.id).firstOn,issued)
+ if(t.domainId==='driving'&&t.renewalLadder&&stage!=null)return stage
  if(!t.validity?.byAge||!issued)return t.defaultStage;
  const age=ageOn(draft.profile.birthDate,new Date(issued+'T00:00:00'));
  if(age==null||age<0)return t.defaultStage;
@@ -67,8 +72,9 @@ function previewExpiry(tpl, issuedOn) {
 /* ══ 渲染 ══ */
 
 export function render({ state, peoplePicker }) {
-  if (!draft) draft = {...freshDraft(),name:state.profile.name||''};
+  if (!draft) draft = {...freshDraft(),name:state.profile.name||'',profile:JSON.parse(JSON.stringify(state.profile)),domains:new Set(state.profile.domains||[])};
 
+  draft.savedCerts=state.certificates||[];draft.savedExams=state.exams||[]
   if(peoplePicker!==undefined)draft.peoplePicker=peoplePicker;
   const stepBar = `
     <div class="wizard__steps">
@@ -105,7 +111,7 @@ function stepProfile() {
   const p = draft.profile || {};
 
   return `
-    <h1 class="wizard__title">先填一下你的基础档案</h1>
+    <div class="ct-actions"><button type="button" class="btn btn--secondary" data-ct="restore">导入备份</button><button type="button" class="btn btn--ghost" data-ct="demo">体验示例</button></div><datalist id="wizard-major-list">${majorList}</datalist><h1 class="wizard__title">先填一下你的基础档案</h1>
     <p class="wizard__desc">
       只填需要的项目，之后可在「我的档案」修改。
     </p>
@@ -143,6 +149,7 @@ function stepProfile() {
 /* ── 第 2 步：选领域 ── */
 
 function stepDomains() {
+  installDomains(draft.profile)
   const tiles = DOMAINS.map((d) => {
     const on = draft.domains.has(d.id);
     return `<button class="domain-tile" data-act="pick-domain" data-domain="${h(d.id)}"
@@ -160,7 +167,7 @@ function stepDomains() {
       可多选，进入后仍可调整。
     </p>
     <div class="wizard__scroll wizard__scroll--grid">
-      <div class="domain-grid">${tiles}</div>
+      <div class="domain-grid">${tiles}</div>${domainCreator}
     </div>
     <div class="wizard__foot">
       <button class="btn btn--ghost" data-act="back">${ic('arrowLeft', { size: 15 })}上一步</button>
@@ -182,7 +189,7 @@ function pickRow(t) {
   const on = draft.templates.has(t.id);
   const info = on ? infoOf(t.id) : null;
   const exp = on ? previewExpiry(t, info.issuedOn) : '';
-  const elig = checkEligibility(t, draft.profile || {});
+  const elig = checkEligibility(t,{...draft.profile,exams:draft.savedExams,certificates:[...draft.savedCerts,...[...draft.templates].map(templateId=>({templateId,issuedOn:draft.info[templateId]?.issuedOn,examScore:draft.info[templateId]?.examScore}))]});
   const badge = elig.state !== 'none' ? eligibilityBadge(elig) : null;
   if(t.examOnly) return `<div class="tpl-pick ${on?'is-on':''}">
     <button class="tpl-row tpl-row--pick" data-act="pick-template" data-tpl="${h(t.id)}" aria-pressed="${on}">
@@ -191,8 +198,8 @@ function pickRow(t) {
     <span class="tpl-row__meta">${h(t.outcomes.map(id=>TEMPLATE_MAP[id].shortName).join(' / ') || '不对应证件')}</span></span></button>
     ${on?`<div class="tpl-pick__form">
     <label class="field">考试日期<input class="input" type="date" data-act="set-issued" data-tpl="${t.id}" value="${h(info.issuedOn)}"></label>
-    <label class="field">成绩<input class="input" data-act="set-number" data-tpl="${t.id}" value="${h(info.number)}" placeholder="选填，如 586 分"></label>
-    <span class="tpl-pick__hint">填写成绩或过去的日期将存为已考，否则加入备考。</span></div>`:''}</div>`;
+    <label class="field">成绩<input class="input" data-exam-total data-act="set-number" data-tpl="${t.id}" value="${h(info.number)}" placeholder="选填，如 586 分"></label>
+    ${scores(t,info)}${paperInput(t.id,info.attachments||[])}<span class="tpl-pick__hint">填写成绩或过去的日期将存为已考，否则加入备考。</span></div>`:''}</div>`;
   return `<div class="tpl-pick ${on ? 'is-on' : ''}">
     <button class="tpl-row tpl-row--pick" data-act="pick-template" data-tpl="${h(t.id)}"
       aria-pressed="${on}">
@@ -205,18 +212,18 @@ function pickRow(t) {
     ${on ? `
     <div class="tpl-pick__form">
       <label class="field field--tight">
-        <span class="field__label">${info.educationId?'取证日期（同步毕业日）':['hsk','gre','gmat'].includes(t.id)?'考试日期':t.id==='caac-instructor'?'教员等级颁发或更新日期':t.id==='uom-real'?'登记日期':'取证日期'}</span>
+        <span class="field__label">${t.fee?'登记日期':info.educationId?'取证日期（同步毕业日）':['hsk','gre','gmat'].includes(t.id)?'考试日期':t.id==='caac-instructor'?'教员等级颁发或更新日期':t.id==='uom-real'?'登记日期':'取证日期'}</span>
         <input class="input input--sm" type="date" data-act="set-issued"
           data-tpl="${h(t.id)}" value="${h(info.issuedOn)}"
           max="${h(toISODate(today()))}">
       </label>
       <label class="field field--tight">
-        <span class="field__label">${t.id==='uom-real'?'实名登记标志':'证书编号'}</span>
+        <span class="field__label">${t.fee?'组织或支部编号':t.id==='uom-real'?'实名登记标志':'证书编号'}</span>
         <input class="input input--sm" type="text" data-act="set-number"
           data-tpl="${h(t.id)}" value="${h(info.number)}" placeholder="选填">
       </label>
       ${parentPicker(t)}
-      ${direction(t,info.level,true,info.instructorOn)}${extraFields(t,info,true)}
+      ${direction(t,info.level,true,info.instructorOn)}${recordFields(t,info,wizardDocs(),draft.profile,draft.savedExams)}${extraFields(t,info,true)}
       ${nationalityForm(t.id,draft.profile.birthDate,info.nationalityRule)}${paperInput(t.id,info.attachments||[])}
       <span class="tpl-pick__hint">
         ${t.isVisa?'请按签证核对截止日':t.validity?.type==='manual'?'建档后按凭证补填期限':t.validity?.byAge&&!draft.profile.birthDate?'未填出生日期，请在建档后核对年龄档':t.validity?.byAge&&!exp?'长期有效':t.validity?.type === 'long'
@@ -229,11 +236,15 @@ function pickRow(t) {
   </div>`;
 }
 
+function wizardDocs(){
+ return [...draft.templates].filter(id=>TEMPLATE_MAP[id]).map(id=>({id:'new:'+id,templateId:id,name:TEMPLATE_MAP[id].name})).concat(draft.savedCerts||[])
+}
 function stepTemplates() {
   const chosen = [...draft.domains].map((id) => DOMAIN_MAP[id]).filter(Boolean);
 
   const groups = chosen.map((d) => {
     const list = templatesByDomain(d.id).filter(t=>t.id!=="caac-bvlos");
+    if(d.userDefined)return `<section class="tpl-group" data-key="${d.id}" data-ids=""><h3>${h(d.name)}</h3><small class="tpl-group__count"></small>${customArea(d.id)}</section>`
     if (!list.length) return '';
 
     const subGroups = entryGroups(d.id,draft.profile?.nationality).map(g=>({...g,templates:g.templates.filter(t=>t.id!=="caac-bvlos")}));
@@ -241,7 +252,7 @@ function stepTemplates() {
     const inner = subGroups.map(({group,templates})=>{
       const key=d.id+'-'+group.id;
       return `<details data-key="${key}" data-ids="${templates.map(t=>t.id).join(',')}" ${draft.open.has(key)?'open':''}>
-        <summary class="tpl-subhead">${h(group.name)}<span class="tpl-subhead__count">已选 ${count(templates)} / ${templates.length}</span></summary>
+        <summary class="tpl-subhead">${h(group.name)}${group.en?' · '+h(group.en):''}<span class="tpl-subhead__count">已选 ${count(templates)} / ${templates.length}</span></summary>
         <div class="tpl-list">${draft.open.has(key)?renderItems(templates,pickRow,t=>draft.templates.has(t.id)):''}</div>${d.id==='language'&&group.id==='other'?'<button type="button" class="btn btn--ghost btn--sm" data-add-custom>＋ 录入其他语种</button>':''}</details>`;
     }).join('');
     return `<details class="tpl-group" data-key="${d.id}" data-ids="${list.map(t=>t.id).join(',')}" ${draft.open.has(d.id)?'open':''}>
@@ -341,7 +352,7 @@ function stepDone() {
     <div class="wizard__foot wizard__foot--center">
       <button class="btn btn--ghost" data-act="back">${ic('arrowLeft', { size: 15 })}上一步</button>
       <div class="row-2">
-        <button class="btn btn--secondary" data-act="start-sample">先看看示例</button>
+        <button class="btn btn--secondary" data-ct="demo">先看看示例</button>
         <button class="btn btn--primary btn--lg" data-act="finish">${ic('check', { size: 16 })}开始使用</button>
       </div>
     </div>`;
@@ -359,7 +370,7 @@ function collectProfileForm(root) {
   if(before!==p.nationality)draft.open.delete('identity-custom-identity');
   p.birthDate=val('[data-pf=birthDate]');
   function rows(kind,k,make){
-    return [...root.querySelectorAll('[data-history='+kind+']')].filter(box=>meaningful(box,k)).map(box=>make({...fields(box,k),...(kind==='work'?jobFields(box):{}),id:box.dataset.rowId}))
+    return [...root.querySelectorAll('[data-history='+kind+']')].filter(box=>meaningful(box,k)).map(box=>make({...(kind==='edu'?p.educations:p.works)?.find(x=>x.id===box.dataset.rowId),...fields(box,k),...(kind==='edu'?readScores(box):{}),...(kind==='work'?jobFields(box):{}),id:box.dataset.rowId}))
   }
   p.educations=rows('edu','ef',makeEducation);p.works=rows('work','wf',makeWork);
   for(const id of draft.prefilled||[]){
@@ -379,7 +390,7 @@ function collectProfileForm(root) {
       const test=id===exam;
       const auto=test?'':educationLevel(e,id);
       const prior=draft.info[id];
-      draft.info[id]={...draft.info[id],educationId:e.id,issuedOn:test?e.entranceExamOn:e.graduateOn,number:test?e.entranceScore:draft.info[id]?.number||'',educationDefault:auto,level:test?'':mergeEducationLevel(prior?.level||'',prior?.educationDefault,auto)};
+      draft.info[id]={...draft.info[id],...(test?{rank:draft.info[id]?.rank||e.entranceRank,gaokaoMode:e.gaokaoMode,gradProgram:e.gradProgram,studyMode:id==='kaoyan-record'?(e.fullTime===false?'非全日制':'全日制'):'',subjects:e.entranceSubjects,scoreSource:e.scoreSource}:{}),educationId:e.id,issuedOn:test?e.entranceExamOn:e.graduateOn,number:test?e.entranceScore:draft.info[id]?.number||'',educationDefault:auto,level:test?'':mergeEducationLevel(prior?.level||'',prior?.educationDefault,auto)};
     }
   }
 }
@@ -416,13 +427,23 @@ export function mount({ root, store, render: rerender, navigate }) {
     });
   }
 
+  if(draft.step===1)refreshWizard(root)
   if (root.dataset.wizardBound === '1') return;
   root.dataset.wizardBound = '1';
   bindSchools(root);customBindings(root);
+  root.addEventListener('click',e=>{
+   if(!draft||draft.step!==2||!e.target.closest('[data-add-field]'))return
+   const field=makeDomain(domainInput(root).value)
+   if(!field)return toast('请输入未使用的领域名称')
+   draft.profile.customDomains=[...(draft.profile.customDomains||[]),field]
+   draft.domains.add(field.id);redraw()
+   root.querySelector('[data-domain="'+field.id+'"]')?.scrollIntoView({block:'nearest'})
+  })
   root.addEventListener('change',e=>{if(e.target.matches('[data-cit]'))readCitizenship(root)});
   root.addEventListener('change',e=>{
     if(e.target.name==='nationalityRule')infoOf(changeClock(e.target,draft.profile.birthDate)).nationalityRule=e.target.value
   });
+  root.addEventListener('ct-scores',e=>{const b=e.target;if(draft&&b.dataset.eduScore==='0')Object.assign(infoOf(b.dataset.results),e.detail)})
   bindPapers(root,id=>{
     const info=infoOf(id);
     return {files:info.attachments||(info.attachments=[]),fill(values){
@@ -435,10 +456,20 @@ export function mount({ root, store, render: rerender, navigate }) {
         }
         return filled
       }
+      const area=root.querySelector('[data-act=set-issued][data-tpl="'+id+'"]')?.closest('.tpl-pick__form')
+      if(id==='id-card')values.number=values.identityNumber||''
+      if(TEMPLATE_MAP[id]?.examOnly){values.issuedOn=values.examDate||values.issuedOn;delete values.number}
+      fillResults(area,values)
+      const date=area?.querySelector('[name=examDate]')
+      if(values.issuedOn&&values.examDate&&!info.dateTouched){
+        const field=area?.querySelector('[data-act=set-issued]')
+        if(field)field.dataset.touched='1'
+      }
+      if(date&&values.examDate&&(!date.value||date.dataset.suggested===date.value)){date.value=values.examDate;date.dispatchEvent(new Event('input',{bubbles:true}))}
       for(const [key,act] of [['number','set-number'],['issuedOn','set-issued']]){
         const el=root.querySelector('[data-act="'+act+'"][data-tpl="'+id+'"]');
         if(!el||!values[key]||el.value&&!(key==='issuedOn'&&!info.dateTouched))continue;
-        if(key==='issuedOn'&&(info.educationId||values[key]>el.max))continue;
+        if(key==='issuedOn'&&(info.educationId||el.max&&values[key]>el.max))continue;
         el.value=values[key];el.dispatchEvent(new Event('input',{bubbles:true}));filled.push(key);
       }
       if(values.holder&&!draft.name){draft.name=values.holder;filled.push('holder')}
@@ -450,7 +481,15 @@ export function mount({ root, store, render: rerender, navigate }) {
   // 首帧渲染时容器高度还没定下来，等一帧再量
   requestAnimationFrame(markScrollable);
 
-  bindExtraFields(root,(id,k,v)=>{if(draft)infoOf(id)[k]=v});
+  bindExtraFields(root,(id,k,v)=>{
+    if(!draft)return
+    infoOf(id)[k]=v
+    if(k==='firstOn'){
+      const t=TEMPLATE_MAP[id],date=infoOf(id).issuedOn,stage=stageFor(t,date)
+      const hint=root.querySelector('[data-result="'+id+'"]')?.closest('.tpl-pick__form')?.querySelector('.tpl-pick__hint')
+      if(hint&&t.renewalLadder)hint.textContent=t.renewalLadder[stage]?.label+' · '+(stage===2?'长期有效':'预计到期 '+dateText(previewExpiry(t,date)))
+    }
+  });
   root.addEventListener('toggle',e=>{
     const el=e.target;
     if(!draft || !el.matches('details[data-key]') || !root.contains(el))return;
@@ -458,7 +497,7 @@ export function mount({ root, store, render: rerender, navigate }) {
     if(el.open){
       draft.open.add(key);
       const body=el.querySelector(':scope > .tpl-list');
-      if(body&&!body.childElementCount)body.innerHTML=renderItems(el.dataset.ids.split(',').map(id=>TEMPLATE_MAP[id]),pickRow,t=>draft.templates.has(t.id));
+      if(body&&el.dataset.ids&&!body.childElementCount)body.innerHTML=renderItems(el.dataset.ids.split(',').map(id=>TEMPLATE_MAP[id]),pickRow,t=>draft.templates.has(t.id));
     }else draft.open.delete(key);
     markScrollable();
   },true);
@@ -493,6 +532,11 @@ export function mount({ root, store, render: rerender, navigate }) {
       const section=row.closest('.tpl-group');
       const parent=row.parentElement, index=[...parent.children].indexOf(row);
       row.outerHTML=pickRow(TEMPLATE_MAP[id]);
+      for(const old of recordBoxes(root)){
+        const key=old.dataset.record
+        for(const name of ['citizenshipId','residenceId','airParent','languageEvidence'])if(infoOf(key)[name]==='new:'+id&&!draft.templates.has(id))infoOf(key)[name]=''
+        if(TEMPLATE_MAP[key]?.isVisa||old.querySelector('[name=citizenshipId],[name=airParent]'))old.outerHTML=recordFields(TEMPLATE_MAP[key],infoOf(key),wizardDocs(),draft.profile,draft.savedExams)
+      }
       if(TEMPLATE_MAP[id].isPassport||TEMPLATE_MAP[id].privateChild){
         for(const field of root.querySelectorAll('select[data-parent-for]')){
           const child=field.dataset.parentFor;
@@ -502,7 +546,7 @@ export function mount({ root, store, render: rerender, navigate }) {
       }
       parent.children[index].querySelector('button').focus({preventScroll:true});
       for(const el of [parent.closest('details[data-ids]'),section]){
-        const ids=el.dataset.ids.split(',');
+        const ids=el.dataset.ids.split(',').filter(Boolean);
         el.querySelector('summary span:last-child').textContent='已选 '+ids.filter(x=>draft.templates.has(x)).length+' / '+ids.length;
       }
       updateCount(root);
@@ -518,7 +562,7 @@ export function mount({ root, store, render: rerender, navigate }) {
       })){toast('请核对签证的截止日和停留天数');return}
       if(draft.step===3&&customs().some(x=>!x.name.trim()||!x.exam&&(!x.issuedOn||x.expiresOn&&x.expiresOn<x.issuedOn))){toast('请检查自定义名称、取证及到期日期');return}
       draft.step = Math.min(STEP_COUNT, draft.step + 1);
-      redraw();
+      redraw();root.scrollTop=0;
       return;
     }
 
@@ -537,30 +581,22 @@ export function mount({ root, store, render: rerender, navigate }) {
       return;
     }
 
-    if (act === 'start-sample') {
-      store.completeOnboarding({
-        name: draft.name,
-        domains: [...draft.domains],
-        sample: false,
-        profile: draft.profile,
-      });
-      store.loadSample();
-      draft = null;
-      location.hash = '#/';
-      toast('已装载示例数据，随时可以在设置里清空', { type: 'ok' });
-      return;
-    }
-
     if (act === 'finish') {
       const domains = [...draft.domains];
       const records=[...draft.templates].map(id=>({id:resolvePilot(id,infoOf(id).level),...infoOf(id),renewalStage:stageFor(TEMPLATE_MAP[id],infoOf(id).issuedOn)}));
+      if(records.some(x=>x.registrationEnd&&x.registrationEnd<x.issuedOn)){toast('离职或注销日期不能早于登记日期');return}
+      if(records.some(x=>x.firstOn&&x.firstOn>x.issuedOn)){toast('初次领证日期不能晚于本次发证日期');return}
       for(const e of draft.profile.educations){
         for(const id of documents(e)){
           if(!draft.templates.has(id)){if(id.endsWith('-award'))e.degree=false;else e.diploma=false;continue}
           if(!records.some(x=>x.id===id&&x.educationId===e.id))records.push({id,educationId:e.id,issuedOn:e.graduateOn,number:'',level:educationLevel(e,id)});
         }
         const entry=records.find(r=>r.educationId===e.id&&TEMPLATE_MAP[r.id]?.examOnly);
-        if(entry){e.entranceScore=entry.number;e.entranceExamOn=entry.issuedOn}
+        if(entry){e.gaokaoMode=entry.gaokaoMode;if(entry.id==='kaoyan-record'){
+          e.gradProgram=entry.gradProgram||''
+          if(entry.studyMode)e.fullTime=entry.studyMode==='全日制'
+          if(e.gradProgram)e.degreeType=e.gradProgram==='学术学位'?'学术型':'专业型'
+        }e.entranceSubjects=entry.subjects;e.scoreSource=entry.scoreSource;e.entranceScore=entry.number;e.entranceExamOn=entry.issuedOn}
       }
       store.completeOnboarding({name:draft.name.trim(),domains,profile:draft.profile,custom:customs(),records});
       draft = null;
@@ -573,7 +609,7 @@ export function mount({ root, store, render: rerender, navigate }) {
   root.addEventListener('change',e=>{
     const el=e.target;
     if(el.dataset.parentFor)infoOf(el.dataset.parentFor).parentTemplate=el.value;
-    if(!el.matches('[data-pf],[data-ef],[data-wf]'))return;
+    if(!el.matches('[data-pf],[data-ef],[data-wf],[data-history=edu] [data-grad]'))return;
     const box=el.closest('[data-history]');
     if(box){if(el.dataset.wf==='employment')jobFields(box);box.dataset.active='1';if(el.type==='date')el.dataset.manual='1'}
     refreshWizard(root,el);
@@ -588,7 +624,7 @@ export function mount({ root, store, render: rerender, navigate }) {
       const d=Number(b.dataset.insert),before=d<0;
       box.dataset.active='1';
       const neighbor=before?box.previousElementSibling:box.nextElementSibling;
-      const item=kind==='edu'?adjacent(fields(box,'ef'),d):before?{endOn:fields(box,'wf').startOn}:{endOn:neighbor?.querySelector('[data-wf=startOn]')?.value||''};
+      const item=kind==='edu'?{...adjacent(fields(box,'ef'),d),startOn:''}:before?{endOn:fields(box,'wf').startOn}:{endOn:neighbor?.querySelector('[data-wf=startOn]')?.value||''};
       if(before&&kind==='work'){
         const start=box.querySelector('[data-wf=startOn]');
         if(start.value)start.dataset.manual='1'
@@ -622,13 +658,13 @@ export function mount({ root, store, render: rerender, navigate }) {
           }
         }
       }
-      data.issuedOn=issued.value;data.dateTouched=true;
+      data.issuedOn=issued.value;if(!issued.dataset.linked)data.dateTouched=true;
       // 更新时间字段旁边的预计到期文案
       const tpl = TEMPLATE_MAP[id];
       const hint = issued.closest('.tpl-pick__form')?.querySelector('.tpl-pick__hint');
       if (hint && tpl) {
         const exp = previewExpiry(tpl, issued.value);
-        hint.textContent = tpl.isVisa?'请按签证核对截止日':tpl.validity?.type==='manual'?'建档后按凭证补填期限':tpl.validity?.byAge&&!exp?'请核对证面期限':tpl.validity?.type === 'long'
+        hint.textContent = tpl.domainId==='driving'&&tpl.renewalLadder?tpl.renewalLadder[stageFor(tpl,issued.value)]?.label+(exp?' · 预计到期 '+dateText(exp):''):tpl.isVisa?'请按签证核对截止日':tpl.validity?.type==='manual'?'建档后按凭证补填期限':tpl.validity?.byAge&&!exp?'请核对证面期限':tpl.validity?.type === 'long'
           ? '长期有效'
           : exp ? `预计到期 ${dateText(exp)}` : '填了取证日期就能自动推算到期日';
       }
@@ -681,7 +717,7 @@ function historyRow(kind,data){
               <span class="field__label">专业</span>
               <input class="input" type="text" data-ef="major" value="${h(edu.major || '')}"
                 list="wizard-major-list" placeholder="如：临床医学 / 会计学">
-              <datalist id="wizard-major-list">${MAJOR_SUGGESTIONS.map((m) => `<option value="${h(m)}"></option>`).join('')}</datalist>
+              
             </label>
             <label class="field field--tight">
               <span class="field__label">入学日期</span>
@@ -696,9 +732,9 @@ function historyRow(kind,data){
               <input class="input" type="date" data-ef="entranceExamOn" value="${h(edu.entranceExamOn || '')}">
             </label>
             <label class="field field--tight">
-              <span class="field__label">成绩 / 位次（自动预选考试）</span>
-              <input class="input" type="text" data-ef="entranceScore" value="${h(edu.entranceScore || '')}" placeholder="如：620 分 / 全省 12000 名">
-            </label>
+              <span class="field__label">入学总分（自动预选考试）</span>
+              <input class="input" type="text" data-ef="entranceScore" value="${h(edu.entranceScore || '')}" placeholder="如 620">
+            </label>${scores(TEMPLATE_MAP[(edu.entranceExam||'')+'-record'],edu,true)}
           </div>
           <label class="check-row">
             <input type="checkbox" data-ef="fullTime" ${edu.fullTime !== false ? 'checked' : ''}>
@@ -730,7 +766,7 @@ ${partTime(work)}`}
  <div class="history-nav"><button type="button" data-insert="-1">＋ 上一${isEdu?'学历':'段'}</button>
  ${isEdu?'<button type="button" data-insert="0">＋ 同级 / 双学位</button>':''}
  <button type="button" data-insert="1">＋ 下一${isEdu?'学历':'段'}</button>
- <button type="button" data-drop>移除</button></div></section>`.replaceAll('school-options','schools-'+n).replaceAll('wizard-major-list','major-'+n)
+ <button type="button" data-drop>移除</button></div></section>`.replaceAll('school-options','schools-'+n)
 }
 
 function customRows(domain){
@@ -755,7 +791,7 @@ function customs(){return draft.custom.filter(x=>draft.domains.has(x.domainId))}
 function updateCount(root){
  const n=draft.templates.size+customs().length;
  for(const el of root.querySelectorAll('.tpl-group')){
-   const ids=el.dataset.ids.split(',');
+   const ids=el.dataset.ids.split(',').filter(Boolean);
    const count=ids.filter(x=>draft.templates.has(x)).length;
    const other=customs().filter(x=>x.domainId===el.dataset.key).length;
    el.querySelector('.tpl-group__count').textContent='已选 '+count+' / '+ids.length+(other?' · 自定义 '+other:'')

@@ -51,7 +51,7 @@ export default function dashboardView(ctx) {
         actions: `
           <button class="btn btn--primary" data-act="new-cert">${ic('plus', { size: 15 })}添加第一个证件</button>
           <button class="btn btn--secondary" data-act="go-catalog">${ic('catalog', { size: 15 })}浏览证件目录</button>
-          <button class="btn btn--ghost" data-act="load-sample">${ic('sparkles', { size: 15 })}载入示例数据看看</button>`,
+          <button class="btn btn--ghost" data-ct="demo">${ic('sparkles', { size: 15 })}载入示例数据看看</button>`,
       })}`;
   }
 
@@ -312,12 +312,6 @@ export function mount({ root, state, summary, navigate }) {
     if (act === 'go-catalog') navigate('/catalog');
     else if (act === 'go-plan') navigate('/plan');
     else if (act === 'go-exams') navigate('/exams');
-    else if (act === 'load-sample') {
-      import('../store.js').then(async ({ store }) => {
-        store.loadSample();
-        const { toast } = await import('../ui.js');
-        toast('已载入示例数据');
-      });
-    }
+
   });
 }

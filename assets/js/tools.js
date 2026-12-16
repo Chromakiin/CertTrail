@@ -1,0 +1,130 @@
+import {pickFile,downloadFile} from './utils.js'
+import {modal,toast,confirmDialog} from './ui.js'
+const enc=new TextEncoder(), dec=new TextDecoder()
+function encode(b){
+ let s=''
+ for(let i=0;i<b.length;i+=16384)s+=String.fromCharCode(...b.subarray(i,i+16384))
+ return btoa(s)
+}
+const decode=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0))
+async function derive(pass,salt){
+ const k=await crypto.subtle.importKey('raw',enc.encode(pass),'PBKDF2',false,['deriveKey'])
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:600000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+}
+export async function lock(text,pass){
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12))
+ const bytes=await crypto.subtle.encrypt({name:'AES-GCM',iv},await derive(pass,salt),enc.encode(text))
+ return JSON.stringify({format:'certtrail-gcm-v1',salt:encode(salt),iv:encode(iv),cipher:encode(new Uint8Array(bytes))})
+}
+export async function unlock(data,pass){
+ try{return dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:decode(data.iv)},await derive(pass,decode(data.salt)),decode(data.cipher)))}
+ catch{throw Error('口令错误或备份已损坏，原档未变动')}
+}
+function password(create){
+ return new Promise(resolve=>modal(`<input type="password" class="input" placeholder="备份口令" autocomplete="off">${create?'<input class="input" type="password" placeholder="再次输入，至少八位" autocomplete="off">':''}<button class="btn btn--primary">确定</button>`,{
+ title:create?'设置备份口令':'解密备份',onClose:()=>resolve(null),onMount(root,close){
+ root.querySelector('.modal__body button').onclick=()=>{
+ const [p,c]=root.querySelectorAll('input')
+ if(!p.value||create&&(p.value.length<8||p.value!==c.value))return toast('口令至少八位，两次需一致')
+ resolve(p.value);close()
+ }
+ }}))
+}
+const latest='https://github.com/Chromakiin/CertTrail/releases/latest'
+export function backupName(person,secure,now=new Date()){
+ const label=[person?.name,person?.version].filter(Boolean).join('-').normalize('NFC')
+   .replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim()
+ const pad=n=>String(n).padStart(2,'0')
+ const stamp=[now.getFullYear(),pad(now.getMonth()+1),pad(now.getDate())].join('-')+'_'+[now.getHours(),now.getMinutes(),now.getSeconds()].map(pad).join('-')
+ return '证迹-'+(Array.from(label).slice(0,44).join('')||'个人档案')+'-'+(secure?'加密':'明文')+'备份-'+stamp+'.json'
+}
+export function bindTools(store){
+ document.addEventListener('change',e=>{
+ if(e.target.id==='encrypt')localStorage.setItem('ct.encrypt',e.target.checked?'on':'off')
+ })
+ let incoming=window.ctImportFirst||null
+ function restoreNow(){
+ const b=document.createElement('button');b.dataset.ct='restore';document.body.appendChild(b);b.click();b.remove()
+ }
+ window.ctRestoreFirst=restoreNow
+ async function receive(){
+ if(!window.CertTrailAndroid?.received?.())return
+ if(store.demo)return toast('请退出示例后重新打开备份')
+ if(!await confirmDialog({title:'接收 JSON 备份？',message:'仅打开你信任的证迹备份。读取后还会请你核对数量。'}))return
+ const chunks=[]
+ window.ctPart=part=>{
+ if(part===false){chunks.length=0;return toast('读取失败或文件超过 64 MB，请先保存到手机后从文件还原')}
+ if(part!==null){chunks.push(Uint8Array.from(atob(part),x=>x.charCodeAt(0)));return}
+ incoming=new Blob(chunks)
+ chunks.length=0
+ restoreNow()
+ }
+ window.CertTrailAndroid.readBackup()
+ }
+ window.addEventListener('ct-received',receive)
+ receive()
+ document.addEventListener('click',async e=>{
+ const a=e.target.closest('[data-ct]')?.dataset.ct
+ if(!a)return
+ try{
+ if(a==='exit')return location.reload()
+ if(a==='update'){
+ let msg='请对照发布页版本号。当前 v1.20.0'
+ if(!window.__CERTTRAIL_DESKTOP__)try{
+ const r=await fetch('https://api.github.com/repos/Chromakiin/CertTrail/releases/latest',{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)})
+ const tag=(await r.json()).tag_name
+ if(/^v\d+\.\d+\.\d+$/.test(tag))msg=(tag.localeCompare('v1.20.0','en',{numeric:true})>0?'发现新版 ':'当前版本已是最新，公开版 ')+tag
+ }catch{}
+ return modal(`<p>${msg}</p><p>请在浏览器中打开发布页，复制最新版本号到下方即可比较。离线版不会直接联网。</p>
+ <input class="input" readonly value="${latest}"><button class="btn btn--secondary">复制发布地址</button>
+ <label>发布页版本号<input class="input" data-version placeholder="例如 v1.20.0"></label><p data-compare></p>`,{
+ title:'检查更新',onMount(root){
+ root.querySelector('.modal__body button').onclick=()=>{root.querySelector('input').select();document.execCommand('copy')}
+ root.querySelector('[data-version]').oninput=e=>{
+ const tag=e.target.value.trim().replace(/^v/i,'')
+ const n=tag.localeCompare('1.20.0','en',{numeric:true})
+ root.querySelector('[data-compare]').textContent=!/^\d+\.\d+\.\d+$/.test(tag)?'请填写三段式版本号':n>0?'有新版可下载':n===0?'版本相同':'本机版本较新，请勿降级'
+ }
+ }})
+ }
+ if(store.demo)return toast('请先退出示例')
+ if(a==='demo'){
+ if(!store.state.onboarded&&document.querySelector('#wizard')&&!await confirmDialog({title:'进入示例？',message:'示例独立运行，退出后恢复已保存的原档。未提交的引导内容不会保留。'}))return
+ return await store.preview()
+ }
+ const selected=store.people().find(p=>p.id===store.person)
+ const selectedLabel=[selected?.name||'当前档案',selected?.version].filter(Boolean).join(' · ')
+ if(a==='fork'&&await confirmDialog({title:'复制「'+selectedLabel+'」？',message:'现有证件、教育及工作经历将复制到新档。原档仍可从侧栏切回。'}))await store.fork()
+ if(a==='delete-person'&&await confirmDialog({title:'删除「'+selectedLabel+'」？',message:'将永久移除该档案的全部资料、提醒和自动同步的日程，其他档案不受影响。此操作无法撤销。',danger:true,confirmText:'确认删除'}))await store.resetAll()
+ if(a==='backup'||a==='copy-json'){
+ const secure=document.querySelector('#encrypt')?.checked??(localStorage.getItem('ct.encrypt')!=='off')
+ let text
+ if(secure){
+ const pass=await password(true)
+ if(!pass)return
+ text=await lock(store.exportJSON(),pass)
+ }else{
+ if(!await confirmDialog({title:'确认使用明文？',message:'当前档案、照片和 PDF 将全部以未加密形式导出。',confirmText:'继续使用明文'}))return
+ text=store.exportJSON()
+ }
+ if(a==='copy-json'){await navigator.clipboard.writeText(text);toast(secure?'已复制加密备份':'已复制明文备份');return}
+ downloadFile(backupName(store.people().find(p=>p.id===store.person),secure),text)
+ store.updateSettings({lastBackupAt:new Date().toISOString()})
+ toast('已生成备份，请确认文件保存成功')
+ }
+ if(a==='restore'){
+ const file=incoming||await pickFile(window.CertTrailAndroid?'':'application/json,.json,.txt');incoming=null
+ if(!file)return
+ let obj;try{obj=JSON.parse((await file.text()).replace(/^\uFEFF/,''))}catch{throw Error('无法读取备份，请先下载完整的 JSON 文件，再从本机文件夹打开。')}
+ if(obj?.format==='certtrail-gcm-v1'){
+ const pass=await password(false);if(!pass)return
+ obj=JSON.parse(await unlock(obj,pass))
+ }
+ if(obj?.cipher||obj?.format?.startsWith?.('certtrail-gcm'))throw Error('不支持或已损坏的加密备份')
+ const data=obj.data??obj
+ if(!Array.isArray(data?.certificates)||!data.profile||typeof data.profile!=='object'||Array.isArray(data.profile)||[data.certificates,data.exams,data.profile.educations,data.profile.works].some(rows=>rows!=null&&(!Array.isArray(rows)||rows.some(x=>!x||typeof x!=='object'))))throw Error('备份格式不完整')
+ if(await confirmDialog({title:'导入备份并进入仪表盘？',message:'证件 '+data.certificates.length+' 份，考试 '+(data.exams?.length||0)+' 项。保留已有档案，未提交的填写内容不会保留。'}))await store.fork(data)
+ }
+ }catch(err){toast(err.message,{type:'err'})}
+ })
+}

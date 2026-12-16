@@ -43,12 +43,17 @@ export function syncClock(cert,birth){
    cert.todos.push(old||{...t,id:uid('todo'),nationalReminder:true,done:false})
  }
 }
-export const countries={cn:'中国',us:'美国',ca:'加拿大',gb:'英国',au:'澳大利亚',nz:'新西兰',sg:'新加坡',jp:'日本',kr:'韩国',de:'德国',fr:'法国',es:'西班牙',it:'意大利',pt:'葡萄牙',ru:'俄罗斯'};
+import {nations} from './nations.js'
+export const countries=Object.fromEntries(nations.map(([code,name])=>[code,name]))
+const regions=[...new Set(nations.map(n=>n[2]))]
 export function nationalityFields(p){
  const opts=Object.values(countries);
  const input=(key,name)=>`<label class="field">${name}<input class="input" data-cit="${key}" list="country-list" value="${h(p[key]||'')}" placeholder="输入或选择国籍"></label>`;
  return `<div class="national-box"><label class="field"><span class="field__label">国籍</span><select class="select" data-cit="nationality">
- <option value="">暂不填写</option>${['未确定',...opts,'其他'].map(n=>`<option ${p.nationality===n?'selected':''}>${n}</option>`).join('')}</select></label>
+ <option value="">暂不填写</option>${['未确定','中国',...regions,'无国籍','其他'].map(r=>{
+ const opt=n=>`<option ${p.nationality===n?'selected':''}>${n}</option>`
+ return regions.includes(r)?`<optgroup label="${r}">${nations.filter(n=>n[2]===r&&n[0]!=='cn').map(n=>opt(n[1])).join('')}</optgroup>`:opt(r)
+ }).join('')}</select></label>
  <datalist id="country-list">${[...opts,'未确定','无国籍'].map(n=>'<option>'+n+'</option>').join('')}</datalist>
  <div data-foreign ${p.nationality==='其他'?'':'hidden'}>${input('otherNationality','其他国籍')}</div>
  <div data-parents ${p.nationality==='未确定'?'':'hidden'}><div class="form-grid">${input('fatherNationality','父亲国籍（本人出生时）')}${input('motherNationality','母亲国籍（本人出生时）')}</div>
