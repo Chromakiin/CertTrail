@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 私密报告漏洞
+    url: https://github.com/Chromakiin/CertTrail/security/advisories/new
+    about: 涉及安全或隐私的问题请在此提交。

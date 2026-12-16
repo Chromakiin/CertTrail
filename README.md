@@ -3,6 +3,11 @@
 
 # 证迹 · CertTrail
 
+[![最新版本](https://img.shields.io/github/v/release/Chromakiin/CertTrail?label=Release&color=147970)](https://github.com/Chromakiin/CertTrail/releases/latest)
+[![MIT](https://img.shields.io/badge/License-MIT-2563eb)](LICENSE)
+[![发布附件累计下载量](https://img.shields.io/github/downloads/Chromakiin/CertTrail/total?label=Downloads&color=8250df)](https://github.com/Chromakiin/CertTrail/releases)
+[![支持平台](https://img.shields.io/badge/Android%20%7C%20Windows%20%7C%20Web-147970)](#第一次打开)
+
 **每拿下一张证，就点亮一颗星。**
 
 从第一场考试到下一次换证，把成绩、证件和继续教育放在一起。准备跳槽时，勾选经历和证书，就能起草一份求职简历。
@@ -72,4 +77,8 @@ npm test
 
 发现遗漏的证种或变动的规则？欢迎在 [Issues](https://github.com/Chromakiin/CertTrail/issues) 留下证种名称、适用地区、公告链接和生效时间。举例请用虚构数据，证件原件留在自己手里。
 
-项目代码采用 [MIT](LICENSE)。离线识别使用 [Tesseract.js](https://github.com/naptha/tesseract.js)、[语言模型](https://github.com/tesseract-ocr/tessdata_fast) 与 [PDF.js](https://github.com/mozilla/pdf.js)，第三方组件沿用各自的许可，见 [离线资源](assets/offline)。
+[贡献指南](CONTRIBUTING.md) · [提交反馈](https://github.com/Chromakiin/CertTrail/issues/new/choose) · [私密报告漏洞](SECURITY.md)
+
+## 许可
+
+Copyright © 2026 Chromakiin · 项目代码采用 [MIT](LICENSE)。离线识别、PDF 和平台组件的来源及许可见[第三方声明](THIRD_PARTY_NOTICES.md)。

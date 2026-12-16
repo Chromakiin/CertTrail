@@ -1,5 +1,7 @@
 # 证迹 CertTrail
 
+[正式版下载](https://github.com/Chromakiin/CertTrail/releases/latest) · [许可](../LICENSE) · [第三方声明](../THIRD_PARTY_NOTICES.md) · [安全政策](../SECURITY.md)
+
 ## 1.20.0 · 点亮你的证件星图
 
 - 左右滑动探索关注和持证领域。金色星光标记已取得的证件，暗星可点开查看下一步。手机支持双指缩放。
