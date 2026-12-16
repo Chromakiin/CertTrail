@@ -12,8 +12,8 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyTitle("证迹 · 证件维护与考取追踪")]
 [assembly: AssemblyDescription("本地优先的证件维护与考取追踪工具。数据只保存在本机。")]
 [assembly: AssemblyProduct("证迹 CertTrail")]
-[assembly: AssemblyCompany("证迹")]
-[assembly: AssemblyCopyright("Copyright © 2026 证迹")]
+[assembly: AssemblyCompany("Chromakiin")]
+[assembly: AssemblyCopyright("Copyright © 2026 Chromakiin")]
 [assembly: AssemblyTrademark("CertTrail")]
 
 // 版本号：主.次.修订.构建

@@ -3,7 +3,11 @@
   "version": "1.20.0",
   "private": true,
   "type": "module",
-  "description": "证迹 CertTrail —— 本地优先的开源证件维护与考取追踪应用",
+  "description": "证迹 CertTrail · 离线管理证件、追踪考试与续期，生成求职简历",
+  "author": "Chromakiin",
+  "homepage": "https://github.com/Chromakiin/CertTrail#readme",
+  "repository": {"type": "git", "url": "git+https://github.com/Chromakiin/CertTrail.git"},
+  "bugs": {"url": "https://github.com/Chromakiin/CertTrail/issues"},
   "keywords": [
     "certificates",
     "credential",

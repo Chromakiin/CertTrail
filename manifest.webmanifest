@@ -1,7 +1,7 @@
 {
   "name": "证迹 CertTrail",
   "short_name": "证迹",
-  "description": "本地优先的证件维护与考取追踪工具：有效期、继续教育、签注提醒，以及同领域后续考试的备考计划。",
+  "description": "离线管理证件，按科目追踪考试，提醒换证和继续教育，用经历与证书生成求职简历。",
   "lang": "zh-CN",
   "dir": "ltr",
   "start_url": "./index.html",
