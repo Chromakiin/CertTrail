@@ -40,7 +40,7 @@ namespace CertTrail {
         }
         internal static async Task<Release> Latest(WebClient client,Version local) {
             try {
-                var json=await client.DownloadStringTaskAsync(new Uri("https://api.github.com/repos/Chromakiin/CertTrail/releases/latest"));
+                var json=System.Text.Encoding.UTF8.GetString(await client.DownloadDataTaskAsync(new Uri("https://api.github.com/repos/Chromakiin/CertTrail/releases/latest")));
                 var result=new JavaScriptSerializer().Deserialize<Release>(json);
                 if(result.draft||result.prerelease||!System.Text.RegularExpressions.Regex.IsMatch(result.tag_name,@"^v[0-9]+\.[0-9]+\.[0-9]+$"))throw new InvalidDataException();
                 return result;
@@ -145,5 +145,6 @@ namespace CertTrail {
         }
     }
 }
+
 
 
