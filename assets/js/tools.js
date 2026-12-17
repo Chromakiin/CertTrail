@@ -1,5 +1,5 @@
 import {pickFile,downloadFile} from './utils.js'
-import {modal,toast,confirmDialog} from './ui.js'
+import {modal,toast,confirmDialog,h} from './ui.js'
 const enc=new TextEncoder(), dec=new TextDecoder()
 function encode(b){
  let s=''
@@ -69,22 +69,26 @@ export function bindTools(store){
  try{
  if(a==='exit')return location.reload()
  if(a==='update'){
- let msg='请对照发布页版本号。当前 v1.20.0'
- if(!window.__CERTTRAIL_DESKTOP__)try{
- const r=await fetch('https://api.github.com/repos/Chromakiin/CertTrail/releases/latest',{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(6000)})
- const tag=(await r.json()).tag_name
- if(/^v\d+\.\d+\.\d+$/.test(tag))msg=(tag.localeCompare('v1.20.0','en',{numeric:true})>0?'发现新版 ':'当前版本已是最新，公开版 ')+tag
- }catch{}
- return modal(`<p>${msg}</p><p>请在浏览器中打开发布页，复制最新版本号到下方即可比较。离线版不会直接联网。</p>
- <input class="input" readonly value="${latest}"><button class="btn btn--secondary">复制发布地址</button>
- <label>发布页版本号<input class="input" data-version placeholder="例如 v1.20.0"></label><p data-compare></p>`,{
- title:'检查更新',onMount(root){
- root.querySelector('.modal__body button').onclick=()=>{root.querySelector('input').select();document.execCommand('copy')}
- root.querySelector('[data-version]').oninput=e=>{
- const tag=e.target.value.trim().replace(/^v/i,'')
- const n=tag.localeCompare('1.20.0','en',{numeric:true})
- root.querySelector('[data-compare]').textContent=!/^\d+\.\d+\.\d+$/.test(tag)?'请填写三段式版本号':n>0?'有新版可下载':n===0?'版本相同':'本机版本较新，请勿降级'
+ if(!store.demo&&!await store.flush())return toast('档案尚未保存，暂不更新')
+ if(window.CertTrailAndroid?.checkUpdate)return window.CertTrailAndroid.checkUpdate()
+ if(window.__CERTTRAIL_DESKTOP__){
+   window.chrome.webview.postMessage('update')
+   return toast('正在检查 GitHub 正式版…')
  }
+ let online='获取失败', newer=false
+ toast('正在检查 GitHub 正式版…')
+ try{
+   const r=await fetch('https://api.github.com/repos/Chromakiin/CertTrail/releases/latest',{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
+   if(!r.ok)throw new Error()
+   const {tag_name:tag,draft,prerelease}=await r.json()
+   if(draft||prerelease)throw new Error()
+   if(/^v\d+\.\d+\.\d+$/.test(tag)){online=tag;newer=tag.localeCompare('v1.25.0','en',{numeric:true})>0}
+ }catch{}
+ return modal(`<p>当前版本　<strong>v1.25.0</strong></p><p>最新版本　<strong>${h(online)}</strong></p>
+ <p>${newer?'确认后检查本站更新并刷新页面。本站部署可能晚于 GitHub 发布，请先保存资料。':online==='获取失败'?'请检查网络或稍后重试。':'当前无需升级。'}</p>
+ <a href="${latest}" target="_blank" rel="noopener noreferrer">查看 GitHub 正式版</a>`,{title:'检查更新',footer:newer?'<button class="btn btn--primary" data-refresh-app>确认更新</button>':'',onMount(root){
+ if(!newer)return
+ root.querySelector('[data-refresh-app]').onclick=async()=>{try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update();location.reload()}catch{toast('站点更新失败，请检查网络')}}
  }})
  }
  if(store.demo)return toast('请先退出示例')

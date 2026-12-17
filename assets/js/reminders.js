@@ -2,13 +2,55 @@ import {parseDate,toISODate,addDays} from './utils.js'
 import {toast,confirmDialog} from './ui.js'
 import {certificateEvents} from './model.js'
 export const leads=[100,30,7,1]
+import {daysFromToday} from './utils.js'
+// 参考月只用于提示查看公告，不代表官方截止日期。
+const windows={
+ 'acc-junior':[1,1],'acc-senior':[1,1],'acc-intermediate':[6,6],cpa:[4,6],
+ 'kaoyan-record':[10,10],bar:[6,6],'civil-servant':[10,10],
+ 'statistics-1':[4,4],'statistics-2':[4,4],'statistics-3':[4,4],
+ 'investment-consultant':[2,2],'asset-valuer':[3,3],
+ 'transport-test-1':[8,8],'transport-test-2':[8,8],
+ 'asst-doctor':[1,1],doctor:[1,1]
+}
+// 2027 年官方全国窗口。会计的起始日用于核实本省安排，缴费日按截止日。
+const published={
+ '2027:cpa':['2027-05-10','2027-06-15'],
+ '2027:acc-junior':['2027-01-05','2027-01-27'],
+ '2027:acc-senior':['2027-01-05','2027-01-27'],
+ '2027:acc-intermediate':['2027-06-11','2027-07-02']
+}
+export function milestones(e){
+ const d=parseDate(e.targetDate),id=e.templateId||''
+ const m=d?.getMonth()+1
+ const pair=/^bank-[12]$/.test(id)?(m<=7?[4,4]:[8,8]):/^(civil-port|civil-road|elec-|utility-|chemical-design|env-design|struct|water-civil|civil-rock)/.test(id)?[8,8]:/^cet[46]$/.test(id)?(m<=7?[3,3]:[9,9]):/^te-(kinder|primary|junior|senior)$/.test(id)?(m<=6?[1,1]:[9,9]):windows[id]
+ const official=published[d?.getFullYear()+':'+id]
+ const row=(key,i)=>{
+   const month=pair?.[i]
+   const auto=official?.[i]||(d&&month?toISODate(new Date(d.getFullYear()-(month>m?1:0),month-1,1)):'')
+   const date=e[key+'Date']
+   return {date:date||(e[key+'Estimated']===false?'':auto),estimated:!official&&(date?!!e[key+'Estimated']:!!auto),official:!!official}
+ }
+ return {register:row('register',0),payment:row('payment',1)}
+}
 export function exams(state){
- return state.exams.filter(e=>['idea','preparing','registered'].includes(e.status)&&parseDate(e.targetDate)).map(e=>({kind:'exam',certId:e.id,date:parseDate(e.targetDate),title:(e.dateEstimated?'预计考试 · ':'考试 · ')+[e.name,e.gradProgram,e.studyMode].filter(Boolean).join(' · ')}))
+ return state.exams.filter(e=>['preparing','registered'].includes(e.status)).flatMap(e=>{
+   const dates=milestones(e),out=[]
+   function push(kind,label,str,estimated){
+     const date=parseDate(str)
+     if(!date)return
+     out.push({kind,certId:e.id,examId:e.id,domainId:e.domainId||'other',date,days:daysFromToday(date),
+       title:(estimated?'预计':'')+label+' · '+[e.name,e.gradProgram,e.studyMode].filter(Boolean).join(' · ')})
+   }
+   if(e.status==='preparing')push('register','报名',dates.register.date,dates.register.estimated)
+   if(!e.paid)push('payment','缴费',dates.payment.date,dates.payment.estimated)
+   push('exam','考试',e.targetDate,e.dateEstimated)
+   return out
+ })
 }
 export function calendarRows(state,now=new Date()){
  const events=state.certificates.flatMap(c=>c.pendingExam?[]:certificateEvents(c)).filter(e=>['expiry','nationality','dues','check'].includes(e.kind)).concat(exams(state))
  return events.filter(e=>toISODate(e.date)>=toISODate(now)).map(e=>({
- key:e.kind+'-'+e.certId+(['expiry','exam'].includes(e.kind)?'':e.title)+(e.title.startsWith('教员等级到期 · ')?'-teacher':''),date:toISODate(e.date),title:e.title
+ key:e.kind+'-'+e.certId+(['expiry','exam','register','payment'].includes(e.kind)?'':e.title)+(e.title.startsWith('教员等级到期 · ')?'-teacher':''),date:toISODate(e.date),title:e.title
  }))
 }
 export function schedule(state,now=new Date()){

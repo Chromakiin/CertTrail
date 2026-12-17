@@ -211,7 +211,7 @@ export function render(ctx) {
           ${ic('bell', { size: 16 })}
           <div>
             <div class="settings-card__title">提醒</div>
-            <div class="settings-card__desc">证件到期、考试、国籍复核、缴费与检查前 100、30、7、1 天，本地时间上午 9 点起每天合并提醒一次。</div>
+            <div class="settings-card__desc">证件到期、备考报名与缴费、考试、国籍复核及检查前 100、30、7、1 天，本地时间上午 9 点起每天合并提醒一次。</div>
           </div>
         </div>
         <div class="settings-card__body">
@@ -267,7 +267,7 @@ export function render(ctx) {
         <div class="settings-card__head">
           ${ic('cloud', { size: 16 })}
           <div>
-            <div class="settings-card__title">当前档案备份 · v1.20.0</div>
+            <div class="settings-card__title">当前档案备份 · v1.25.0</div>
 <label><input type="checkbox" id="encrypt" ${globalThis.localStorage?.getItem("ct.encrypt")!=="off"?"checked":""}> 加密整个档案备份（含附件和复制 JSON，适用于所有导出入口）</label>
 <p>电脑导出后，请将 JSON 文件通过 USB 或文件传输助手传至手机，在手机上用证迹打开或选择「从文件还原」。不会自动发送，含附件时建议加密。启用后文件和复制的 JSON 均须口令解密。本机工作数据不随备份加密。口令遗失无法恢复。已有档案时导入会另建档案。</p>
             <div class="settings-card__desc">
@@ -352,7 +352,7 @@ export function render(ctx) {
           </div>
           <p class="settings-foot">
             点上面两个按钮会生成一段格式化的文本（含当前目录版本与收录数量），
-            复制后发到项目 issue 区或直接反馈给维护者即可。本应用不联网，不会自动上传任何内容。
+            复制后发到项目 issue 区或直接反馈给维护者即可。反馈不会自动上传。
           </p>
           ${pendingFeedbackHTML(state.feedback || [])}
         </div>
@@ -381,9 +381,9 @@ export function render(ctx) {
     </div>
 
     <div class="settings-version">
-            <button class="btn btn--secondary" data-ct="update">检查更新 · v1.20.0</button><p>网页 / PWA 刷新加载新版，Windows 下载并替换 EXE，Android 手动下载同签名 APK 覆盖安装。更新前请备份。</p>
+            <button class="btn btn--secondary" data-ct="update">检查更新 · v1.25.0</button><p>仅点击检查时联系 GitHub，不发送档案。确认后下载并校验新版，Windows 替换程序并重启，安卓需按系统提示授权安装。网页端可刷新本站。更新前请备份。</p>
 
-      证迹 CertTrail · v1.20.0 · 本地版
+      证迹 CertTrail · v1.25.0 · 本地版
     </div>`;
 }
 

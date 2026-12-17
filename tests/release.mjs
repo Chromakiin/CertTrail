@@ -270,3 +270,39 @@ assert.equal(garden[0].roots.length,2)
 assert.equal(garden[0].nodes.find(n=>n.id==='acc-intermediate').kids.length,3)
 assert.equal(garden[0].nodes.find(n=>n.id==='econ-high').rank,3)
 assert.equal(new Set(garden[0].nodes.map(n=>n.rank+'-'+n.x)).size,branches.length)
+
+import {rankings,mainland,overseas} from '../assets/js/schoolData.js'
+import {schoolInfo as lookupCollege} from '../assets/js/schools.js'
+import {exams as dueExams,milestones} from '../assets/js/reminders.js'
+import {examDaysLeft as daysUntilExam} from '../assets/js/model.js'
+const collegeList=Object.values(mainland).flat()
+assert.equal(collegeList.length,3196)
+for(const [type,names] of Object.entries(mainland))for(const name of names)assert.equal(lookupCollege(name).type,type,name)
+assert.deepEqual(rankings.map(([,r])=>new Set(r).size),[102,100,100,100])
+for(const name of new Set(rankings.flatMap(([,r])=>r))){
+ const result=lookupCollege(name)
+ assert.equal(result.name,name)
+ assert.deepEqual(result.tags.filter(k=>k.includes('前100')),[rankings.find(([,r])=>r.includes(name))[0]])
+}
+for(const [label,count] of [['美国大学协会',73],['罗素集团',24],['R1研究型大学',187]])assert.equal(overseas.filter(row=>row.includes(label)).length,count)
+assert.deepEqual(lookupCollege('Harvard University').tags,['私立','QS 前100 · 2027','常春藤联盟'])
+assert.equal(lookupCollege('西北大学').tags[1],'211')
+assert.ok(lookupCollege('美国西北大学').tags.includes('美国大学协会'))
+assert.ok(lookupCollege('康奈尔大学').groups.includes('赠地大学'))
+assert.equal(lookupCollege('西湖大学').type,'私立')
+assert.equal(lookupCollege('上海纽约大学').type,'合作办学')
+for(const level of ['bachelor','master','doctor'])assert.equal(checkEligibility(t['zhuanshengben-record'],{educations:[{level}]}).state,'fail')
+assert.equal(checkEligibility(t['acc-junior'],{certificates:[{templateId:'acc-junior'}]}).state,'owned')
+const noticePlan={id:'review',templateId:'cpa',name:'CPA',targetDate:'2027-08-28',status:'idea'}
+assert.equal(daysUntilExam(noticePlan),null)
+assert.deepEqual(dueExams({exams:[noticePlan]}),[])
+noticePlan.status='preparing'
+assert.deepEqual(dueExams({exams:[noticePlan]}).map(r=>r.kind),['register','payment','exam'])
+assert.equal(milestones(noticePlan).register.date,'2027-05-10')
+assert.equal(milestones(noticePlan).payment.date,'2027-06-15')
+noticePlan.status='registered'
+assert.deepEqual(dueExams({exams:[noticePlan]}).map(r=>r.kind),['payment','exam'])
+noticePlan.paid=true
+assert.deepEqual(dueExams({exams:[noticePlan]}).map(r=>r.kind),['exam'])
+assert.equal(milestones({...noticePlan,registerDate:'2027-05-17'}).register.date,'2027-05-17')
+assert.ok(t['cfa-exam'].examOnly&&t.cfa.documentOnly)

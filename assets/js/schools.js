@@ -1,5 +1,5 @@
 import {h} from './ui.js';
-// 第二轮双一流名单、历史工程名单、QS WUR 2027（含并列第100）、Ivy League 八校。
+import {mainland,overseas,rankings,synonyms} from './schoolData.js'
 const schools=[["北京大学",985,"Peking University"],
 ["中国人民大学",985],
 ["清华大学",985,"Tsinghua University"],
@@ -60,7 +60,7 @@ const schools=[["北京大学",985,"Peking University"],
 ["华东师范大学",985],
 ["上海外国语大学",211],
 ["上海财经大学",211],
-["上海体育学院",0],
+["上海体育大学",0],
 ["上海音乐学院",0],
 ["上海大学",211],
 ["南京大学",985,"Nanjing University"],
@@ -253,15 +253,29 @@ const clubs={
  'C9':'北京大学 清华大学 复旦大学 上海交通大学 浙江大学 南京大学 中国科学技术大学 哈尔滨工业大学 西安交通大学',
  '华五':'复旦大学 上海交通大学 浙江大学 南京大学 中国科学技术大学',
  '国防七子':'北京航空航天大学 北京理工大学 哈尔滨工业大学 哈尔滨工程大学 西北工业大学 南京航空航天大学 南京理工大学',
- '澳洲八大 Go8':'新南威尔士大学 墨尔本大学 悉尼大学 澳大利亚国立大学 莫纳什大学 昆士兰大学 西澳大学 阿德莱德大学',
- '德国理工 TU9':'慕尼黑工业大学 亚琛工业大学 柏林工业大学 布伦瑞克工业大学 达姆施塔特工业大学 德累斯顿工业大学 汉诺威莱布尼茨大学 卡尔斯鲁厄理工学院 斯图加特大学'
+ '澳洲八校联盟':'新南威尔士大学 墨尔本大学 悉尼大学 澳大利亚国立大学 莫纳什大学 昆士兰大学 西澳大学 阿德莱德大学',
+ '两财一贸':'中央财经大学 上海财经大学 对外经济贸易大学',
+ '五院四系':'中国政法大学 西南政法大学 华东政法大学 中南财经政法大学 西北政法大学 北京大学 中国人民大学 武汉大学 吉林大学',
+ '建筑老八校':'清华大学 东南大学 天津大学 同济大学 华南理工大学 哈尔滨工业大学 重庆大学 西安建筑科技大学',
+ '德国理工大学联盟':'慕尼黑工业大学 亚琛工业大学 柏林工业大学 布伦瑞克工业大学 达姆施塔特工业大学 德累斯顿工业大学 汉诺威莱布尼茨大学 卡尔斯鲁厄理工学院 斯图加特大学'
 };
 const extraSchools=['RWTH Aachen University','Technische Universität Berlin','TU Braunschweig','Technical University of Darmstadt','Technische Universität Dresden','Leibniz University Hannover','Karlsruhe Institute of Technology','University of Stuttgart'];
-const ranked=new Set(schools.filter(x=>x[2]&&x[0]!=='达特茅斯学院').map(x=>x[0]));
-clubs['德国理工 TU9'].split(' ').slice(1).forEach((n,i)=>schools.push([n,null,extraSchools[i]]));
+const rankBySchool=new Map()
+for(const [label,entries] of rankings)for(const name of entries)if(!rankBySchool.has(name))rankBySchool.set(name,label)
+clubs['德国理工大学联盟'].split(' ').slice(1).forEach((n,i)=>schools.push([n,null,extraSchools[i]]));
 Object.assign(aliases,{慕尼黑工业大学:'TUM 慕尼黑工大',亚琛工业大学:'RWTH 亚琛工大',卡尔斯鲁厄理工学院:'KIT',汉诺威莱布尼茨大学:'汉诺威大学',柏林工业大学:'柏林工大',哈尔滨工程大学:'哈工程',南京航空航天大学:'南航 NUAA',南京理工大学:'南理工 NJUST',西北工业大学:'西工大 NPU',西安交通大学:'西交大 西交 XJTU',哈尔滨工业大学:'哈工大 HIT'});
+const ownership=new Map(),memberships=new Map(),bySchool=new Map(schools.map(x=>[x[0],x]))
+for(const [type,names] of Object.entries(mainland))for(const name of names){
+ ownership.set(name,type)
+ if(!bySchool.has(name))bySchool.set(name,[name,null])
+}
+for(const [name,en,type,...labels] of overseas){
+ if(!bySchool.has(name))bySchool.set(name,[name,null,en])
+ ownership.set(name,type)
+ memberships.set(name,labels)
+}
 const keys=new Map();
-for(const row of schools){
+for(const row of bySchool.values()){
  const [name,,en='']=row;
  const extra=(aliases[name]||aliases[name.replace(/[·-]/g,'')]||'').split(' ');
  const variants=[name,en,en.replace(/\s*\([^)]*\)$/,''),en.replace(/^The /,''),...extra];
@@ -270,19 +284,28 @@ for(const row of schools){
  if(name==='台湾大学')variants.push('National Taiwan University');
  for(const variant of variants)if(variant)keys.set(norm(variant),row);
 }
+for(const [n,en] of overseas){
+ if(!en)continue
+ for(const v of [en,en.replace(/^The /,''),en.replace(/ *\([^)]*\)$/,'')])if(v)keys.set(norm(v),bySchool.get(n))
+}
+Object.assign(synonyms,{'都柏林大学学院':'都柏林大学','中国科技大学':'中国科学技术大学','成均馆':'成均馆大学','台湾大学（台大）':'台湾大学','国立台湾大学':'台湾大学','加州大学戴维斯':'加州大学戴维斯分校','伊利诺伊大学香槟':'伊利诺伊大学厄巴纳-香槟分校'})
+for(const [key,n] of Object.entries(synonyms))if(bySchool.has(n))keys.set(norm(key),bySchool.get(n))
+for(const [n,row] of bySchool)keys.set(norm(n),row)
 export function schoolInfo(value){
  const row=keys.get(norm(value));if(!row)return null;
  const [name,project,en]=row;
- const tags=[];
+ const type=ownership.get(name)||'公立'
+ const tags=[type];
  const domestic=project===985?'985':project?'211':project!==null?'双一流':'';
  if(domestic)tags.push(domestic);
- if(ranked.has(name))tags.push('QS 前100 · 2027');
+ if(rankBySchool.has(name))tags.push(rankBySchool.get(name));
  const groups=Object.entries(clubs).filter(([,names])=>names.split(' ').includes(name)).map(([label])=>label);
+ groups.push(...memberships.get(name)||[])
  if(ivy.has(name))groups.push('常春藤联盟');
  if(['北京大学','清华大学'].includes(name))groups.push('Top2');
- const featured=['Top2','华五','国防七子','C9','常春藤联盟','澳洲八大 Go8','德国理工 TU9'].find(t=>groups.includes(t));
+ const featured=['Top2','华五','国防七子','C9','两财一贸','五院四系','建筑老八校','常春藤联盟','罗素集团','澳洲八校联盟','德国理工大学联盟','美国大学协会','赠地大学','R1研究型大学'].find(t=>groups.includes(t));
  if(featured)tags.push(featured);
- return {name,tags,groups,project};
+ return {name,tags,groups,project,type};
 }
 export function schoolTags(value,live=false){
  const match=schoolInfo(value);
@@ -295,14 +318,26 @@ export function schoolInput(value,wizard=false){
  <datalist id="school-options"></datalist>
  <span class="school-feedback" aria-live="polite">${schoolTags(value,true)}</span></label>`;
 }
+let listCounter=0
 export function bindSchools(root){
  root.addEventListener('input',e=>{
   const input=e.target;if(!input.matches('[data-school]'))return;
   const box=input.closest('label');const v=input.value;
   box.querySelector('.school-feedback').innerHTML=schoolTags(v,true);
-  const list=box.querySelector('datalist');
+  const list=box.querySelector('datalist')
+  if(!list.id||document.getElementById(list.id)!==list){
+    list.id='schools-'+(++listCounter)
+    input.setAttribute('list',list.id)
+  }
   const hits=new Set();
-  if(v.trim())for(const [key,row] of keys)if(key.includes(norm(v)))hits.add(row[0]);
+  const token=norm(v)
+  if(token){
+    if(keys.has(token))hits.add(keys.get(token)[0])
+    for(const prefix of [true,false])for(const [key,row] of keys){
+      if(hits.size>=8)break
+      if(prefix?key.startsWith(token):key.includes(token))hits.add(row[0])
+    }
+  }
   list.innerHTML=[...hits].slice(0,8).map(n=>`<option value="${h(n)}"></option>`).join('');
  });
 }

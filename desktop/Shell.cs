@@ -187,6 +187,7 @@ namespace CertTrail
                 if (new Uri(args.Source).Host != Program.VirtualHost) return;
                 string msg;
                 try { msg = args.TryGetWebMessageAsString(); } catch { return; }
+                if(msg=="update" && new Uri(args.Source).Scheme=="https"){var check=CertTrail.Update.Check(this);return;}
                 if(msg=="off"){ tray.Visible=false; return; }
                 if(msg!="due" && msg!="on") return;
                 tray.Visible=true;

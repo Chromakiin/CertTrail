@@ -3,8 +3,10 @@
  */
 import { summarize, certState, daysLeft, STATE_META, ceProgress, renewalInfo, examDaysLeft, EXAM_STATUS_META } from '../model.js';
 import { DOMAIN_MAP, TEMPLATE_MAP } from '../seed.js';
-import { donutChart, expiryTimeline, monthBars, domainBars, progressRing } from '../charts.js';
+import {bindTimeline,agenda,timeline,distribution,domains} from '../agenda.js'
+import { donutChart, progressRing } from '../charts.js';
 import { ic, h, stateBadge, examBadge, fmtDays, fmtDueDate, emptyState, relativeTime } from '../ui.js';
+import {toISODate} from '../utils.js'
 import { icon } from '../icons.js';
 
 
@@ -32,6 +34,7 @@ export function render(ctx) {
 
 export default function dashboardView(ctx) {
   const { state, summary, navigate } = ctx;
+  const schedule=agenda(state,summary)
   const name = state.profile.name?.trim();
   const certs = state.certificates.filter((c) => !c.archived);
 
@@ -86,19 +89,19 @@ export default function dashboardView(ctx) {
   });
 
   /* ── 最近需要处理的 ── */
-  const urgentRows = summary.events
+  const urgentRows = schedule
     .filter((e) => e.days < 90 || e.days < 0)
     .slice(0, 5)
     .map((e) => {
       const cert = state.certificates.find((c) => c.id === e.certId);
       const tone = e.days < 0 ? 'danger' : e.days <= 30 ? 'danger' : 'warn';
-      const kindLabel = { expiry: '到期', renewal: '签注', ce: '学时' }[e.kind] || '事项';
-      return `<div class="row row--clickable" data-cert="${h(e.certId)}">
+      const kindLabel = { exam:'考试',register:'报名',payment:'缴费',expiry: '到期', renewal: '签注', ce: '学时' }[e.kind] || '事项';
+      return `<div class="row row--clickable" ${e.examId?'data-exam':'data-cert'}="${h(e.certId)}">
         <div class="row__main">
           <div class="row__title">${h(cert?.name || e.title)}</div>
           <div class="row__meta"><span class="badge badge--${tone}">${h(kindLabel)}</span>
             ${e.meta ? `<span>${h(e.meta)}</span>` : ''}
-            <span>${h(fmtDueDate(cert?.expiresOn || ''))}</span></div>
+            <span>${h(fmtDueDate(toISODate(e.date)))}</span></div>
         </div>
         <div class="row__right">
           <div class="due due--${tone}">
@@ -134,7 +137,7 @@ export default function dashboardView(ctx) {
         <div class="row__title">${h(cert.name)}</div>
         <div class="row__meta">
           <span class="nums">${ce.hours} / ${ce.goal} ${ce.unit}</span>
-          ${ce.window ? `<span>周期至 ${h(fmtDueDate(ce.window.end.toISOString().slice(0, 10)))}</span>` : ''}
+          ${ce.window ? `<span>周期至 ${h(fmtDueDate(toISODate(ce.window.deadline||ce.window.end)))}</span>` : ''}
         </div>
         <div class="meter" style="margin-top:6px">
           <div class="meter__fill${tone ? ' meter__fill--' + tone : ''}" style="width:${Math.round(ratio * 100)}%"></div>
@@ -174,7 +177,7 @@ export default function dashboardView(ctx) {
                 { key: 'gap', label: '待改善', value: 100 - (score ?? 0), color: 'var(--line-strong)' },
               ], { size: 168, thickness: 16, centerTop: '', centerBottom: '' })}
               <div class="health__center">
-                <div class="health__num" style="color:${score >= 60 ? 'var(--ok)' : score >= 35 ? 'var(--warn)' : 'var(--danger)'}">${score ?? '—'}</div>
+                <div class="health__num" style="color:${score >= 60 ? 'var(--ok)' : score >= 35 ? 'var(--warn)' : 'var(--danger)'}">${score==null?'—':score+'%'}</div>
                 <div class="health__cap">${score === null ? '暂无数据' : scoreLabel}</div>
               </div>
             </div>
@@ -192,6 +195,8 @@ export default function dashboardView(ctx) {
           ${donutChart(donutSlices.length ? donutSlices : [{ label: '无', value: 1, color: 'var(--line-strong)' }], {
             size: 210, thickness: 24, centerTop: String(summary.total), centerBottom: '张证件',
           })}
+          <div class="status-guide">${donutSlices.map((s,i)=>`<button type="button" data-status-index="${i}"><i style="background:${s.color}"></i>${h(s.label)} · ${s.value}</button>`).join('')}</div>
+          <output data-status-hint class="event-hint" aria-live="polite">点选色块查看状态占比</output>
         </div>
       </section>
 
@@ -218,8 +223,8 @@ export default function dashboardView(ctx) {
       <section class="card col-12 rise rise-2">
         <div class="card__head">
           <div>
-            <div class="card__title">到期时间轴</div>
-            <div class="card__sub">过去半年到未来一年半，按天定位</div>
+            <div class="card__title">时间轴</div>
+            <div class="card__sub">未来 18 个月 · 考试、到期与维护</div>
           </div>
           <div class="card__actions">
             <button class="btn btn--ghost btn--sm" data-act="go-plan">查看完整计划
@@ -227,9 +232,7 @@ export default function dashboardView(ctx) {
           </div>
         </div>
         <div class="card__body" style="padding:var(--sp-3) var(--sp-4) var(--sp-2)">
-          ${summary.events.length
-            ? expiryTimeline(summary.events.map((e) => ({ ...e, title: e.title })))
-            : '<div class="text-sm text-muted" style="padding:var(--sp-6) 0;text-align:center">没有可展示的到期节点</div>'}
+          ${timeline(schedule)}
         </div>
       </section>
 
@@ -244,16 +247,16 @@ export default function dashboardView(ctx) {
       <!-- 未来到期柱 -->
       <section class="card col-7 rise rise-3">
         <div class="card__head">
-          <div><div class="card__title">未来 12 个月到期分布</div>
-            <div class="card__sub">柱高表示当月到期/签注事项数</div></div>
+          <div><div class="card__title">事项分布</div>
+            <div class="card__sub">从今天起 · 本月及后续 11 个月</div></div>
         </div>
         <div class="card__body" style="padding:var(--sp-4) var(--sp-5) var(--sp-3)">
-          ${monthBars(summary.months)}
+          ${distribution(schedule)}
         </div>
       </section>
 
       <!-- 继续教育 -->
-      <section class="card col-6 rise rise-4">
+      <section class="card col-5 rise rise-4">
         <div class="card__head">
           <div>
             <div class="card__title">继续教育进度</div>
@@ -267,7 +270,7 @@ export default function dashboardView(ctx) {
       </section>
 
       <!-- 领域分布 -->
-      <section class="card col-6 rise rise-4">
+      <section class="card col-7 rise rise-4">
         <div class="card__head">
           <div><div class="card__title">领域分布</div><div class="card__sub">你覆盖了几个方向</div></div>
           <div class="card__actions">
@@ -275,7 +278,7 @@ export default function dashboardView(ctx) {
           </div>
         </div>
         <div class="card__body" style="padding:var(--sp-4) var(--sp-5)">
-          ${domainRows.length ? domainBars(domainRows) : '<div class="text-sm text-muted">暂无数据</div>'}
+          ${domainRows.length ? domains(domainRows) : '<div class="text-sm text-muted">暂无数据</div>'}
         </div>
       </section>
 
@@ -296,7 +299,21 @@ export default function dashboardView(ctx) {
 }
 
 export function mount({ root, state, summary, navigate }) {
+  bindTimeline(root)
+  const hint=root.querySelector('[data-status-hint]')
+  const parts=hint?.parentElement.querySelectorAll('.donut__slice')||[]
+  for(const [i,part] of parts.entries()){
+    const msg=part.querySelector('title').textContent
+    const tip=msg+' · '+Math.round(Number(msg.split('：')[1].split(' ')[0])*100/(summary.total||1))+'%'
+    part.setAttribute('tabindex','0');part.setAttribute('aria-label',tip)
+    const label=root.querySelector('[data-status-index="'+i+'"]')
+    const show=()=>{if(summary.total)hint.textContent=tip}
+    if(label)label.onclick=show
+    part.onclick=part.onfocus=show
+  }
   root.addEventListener('click', (e) => {
+    const bar=e.target.closest('[data-breakdown]')
+    if(bar)bar.closest('.card').querySelector('output').textContent=bar.dataset.breakdown
     const certEl = e.target.closest('[data-cert]');
     if (certEl) {
       navigate(`/certs/${certEl.getAttribute('data-cert')}`);

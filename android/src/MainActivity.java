@@ -16,12 +16,13 @@ import java.util.*;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ExecutorService;
 
-/** Single bundled origin. No network, filesystem or media library permissions. */
+/** Single bundled origin. WebView stays offline. The native updater contacts GitHub on request. */
 public final class MainActivity extends Activity {
     private static final String HOST="appassets.androidplatform.net";
     private static final String HOME="https://"+HOST+"/index.html";
     private static final int PICK=11, SAVE=12;
     private WebView web;
+    private final TrailUpdate updater=new TrailUpdate(this);
     private ValueCallback<Uri[]> picker;
     private final Exporter exporter=new Exporter();
     private final ExecutorService io=Executors.newSingleThreadExecutor();
@@ -105,6 +106,7 @@ public final class MainActivity extends Activity {
 
     protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
+        if(code==684){updater.install(false);return;}
         if(code==PICK&&picker!=null){
             ArrayList<Uri> uris=new ArrayList<>();
             if(result==RESULT_OK&&data!=null){
@@ -197,6 +199,7 @@ public final class MainActivity extends Activity {
         });
     }
     public final class Exporter {
+        @JavascriptInterface public void checkUpdate(){runOnUiThread(updater::check);}
         @JavascriptInterface public boolean calendarActive(String id){return calendar.active(id);}
         @JavascriptInterface public String calendarStatus(String id){return calendar.status(id);}
         @JavascriptInterface public void calendarToggle(String id){runOnUiThread(()->calendar.toggle(id));}

@@ -326,6 +326,52 @@ async function main() {
           check(await run(`return all('.visa-routes a').length===2`),'成绩详情可反查签证')
           return
         }
+        if(argv.includes('--agenda')){
+          await run("location.hash='#/exams'");await wait('[data-act=new-exam]')
+          await run("click('[data-act=new-exam]')");await wait('#exam-form')
+          check(await run(`return q('.exam-choices').hidden&&!q('#exam-form [name=templateId]').value`),'未选领域默认收起')
+          await run(`set('#exam-form [name=customDomain]','finance');q('[data-choice=cpa]').closest('details').open=true;click('[data-choice=cpa]')`)
+          await sleep(300)
+          check(await run(`const f=q('#exam-form').elements;return (f.targetDate.value.startsWith('2027')?f.registerDate.value==='2027-05-10'&&f.paymentDate.value==='2027-06-15':f.registerDate.value.endsWith('-04-01')&&f.paymentDate.value.endsWith('-06-01'))&&f.targetDate.value`),'注会预填报名缴费')
+          await shot('exam-choice')
+          await run("click('[data-submit]')");await sleep(600)
+          check(await run(`return !!q('.exam-card .exam-info')&&document.body.textContent.includes('报考条件与当前情况')`),'考试条件')
+          await run("click('[data-act=new-exam]')");await wait('#exam-form')
+          check(await run(`return q('#exam-form [name=customDomain]').value==='finance'&&q('[data-choice=cpa]').closest('details').open`),'记住上次领域及分组')
+          await run("click('.modal__close')");await sleep(380)
+          await run("location.hash='#/plan'");await wait('[data-span]')
+          check(await run(`const colors=all('.agenda .tl__dot circle:last-of-type').map(c=>c.getAttribute('fill'));return new Set(colors).size===all('.agenda-key span').length&&new Set(colors).size>=3`),'不同事项颜色与图例一致')
+          check(await run(`const dots=all('.agenda .tl__dot');dots[1].dispatchEvent(new MouseEvent('click',{bubbles:true}));return dots.length===all('.agenda-flow a').length&&all('.agenda-flow a')[1].hidden===false`),'点选时间节点显示对应明细')
+          await run("click('.agenda-nav [data-step]')");await sleep(300);await shot('axis-plan')
+          await run(`set('[data-span]','120');click('[data-kind=payment]')`);await sleep(340)
+          check(await run(`return all('.agenda-key span').length===1&&q('.agenda-key').textContent.includes('缴费')&&q('[data-span]').value==='120'&&q('.agenda-flow').textContent.includes('缴费')&&!q('.agenda-flow').textContent.includes('报名')`),'十年时间轴与筛选')
+          await shot('plan-check')
+          await run("location.hash='#/'");await wait('[data-status-hint]');await sleep(450)
+          check(await run(`q('[data-status-hint]').parentElement.querySelector('path').dispatchEvent(new MouseEvent('click',{bubbles:true}));return q('[data-status-hint]').textContent.includes('%')&&q('.health__num').textContent.includes('%')`),'状态点击及健康度百分比')
+          await shot('dashboard-check')
+          await run(`q('.agenda').scrollIntoView({block:'center'})`);await sleep(450);await shot('axis-home')
+          await run(`q('.event-bars').scrollIntoView({block:'center'})`);await sleep(500);await shot('distribution-check')
+          await run("location.hash='#/profile'");await wait('[data-resume]')
+          check(await run(`return !q('.check-fails')&&!!q('[data-check-state=fail]')`),'不符合项没有多余折叠层')
+          await run("click('[data-resume]')");await wait('.cv-form');await sleep(380)
+          if(argv.includes('--mobile')){
+            await cdp.send('Emulation.setTouchEmulationEnabled',{enabled:true,maxTouchPoints:2})
+            const swipe=(type,y)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:y?[{x:92,y}]:[]})
+            await shot('cv-top')
+            const y0=await run(`const v=q('.cv-form [name=summary]');v.scrollIntoView({block:'center'});return Math.round(v.getBoundingClientRect().top+26)`)
+            await sleep(300)
+            const before=await run(`return q('.cv-form').closest('.modal__body').scrollTop`)
+            await swipe('touchStart',y0)
+            for(let y=y0-20;y>=110;y-=20){await swipe('touchMove',y);await sleep(18)}
+            await swipe('touchEnd');await sleep(350)
+            check(await run(`return all('.cv-form textarea').every(x=>!x.offsetWidth||x.scrollHeight<=x.clientHeight+1)`),'简历文本框自动撑高')
+            await shot('cv-swipe')
+            check(await run(`return q('.cv-form').closest('.modal__body').scrollTop>${before}+50`),'模拟触控滑动简历正文')
+          }
+          check(await run(`const v=q('.cv-form').closest('.modal__body');v.scrollTop=9000;return v.scrollTop>0||v.clientHeight>=v.scrollHeight`),'简历可滚动到底')
+          await shot('cv-bottom')
+          return
+        }
         if(argv.includes('--grove')){
           await run("location.hash='#/certs'");await wait('[data-layout=tree]')
           await run("click('[data-layout=tree]')");await wait('.grove-point')
@@ -442,7 +488,7 @@ return [btoa(str),btoa(String.fromCharCode(...wordResume(sample)))]})()`)
         await shot('37-plan');await run("q('[data-score-slot]').scrollIntoView({block:'center'})");await shot('44-papers');await run("click('[data-submit]')");await sleep(450);
         check(await run(`return q('.exam-board')&&q('.exam-grid').textContent.includes('586')&&!!q('[data-act=quick-add][data-tpl=ielts]')`),'在考、已完成和下一步同时显示');
         await run("click('[data-act=new-exam]')");await sleep(300);
-        check(await run(`return !!q('#exam-form [name=templateId]').value&&!!q('#exam-form [name=linkedCertId]').value`),'新增考试计划默认关联推荐项');
+        check(await run(`return !q('#exam-form [name=templateId]').value`),'新增考试计划不默认选择考试');
         await run("click('.modal__close')");await sleep(300);
         await run("location.hash='#/catalog'");await wait('[data-act=open-domain]');
         if(argv.includes('--mobile')){await sleep(3800);await shot('catalog')}

@@ -305,6 +305,11 @@ export function nextExamWindow(tpl, from = today()) {
   if (!months.length) return null;
   for (let k = 0; k < 24; k++) {
     const probe = new Date(from.getFullYear(), from.getMonth() + k, 15);
+    const published=tpl?.exam?.windows?.[probe.getFullYear()]
+    if(published&&probe.getMonth()+1===published[0]){
+      probe.setDate(published[1])
+      if(diffDays(from,probe)<0&&from.getMonth()===probe.getMonth()&&from.getDate()<=published[2])probe.setDate(from.getDate())
+    }
     if (months.includes(probe.getMonth() + 1) && diffDays(from, probe) >= 0) {
       if (k === 0 && probe.getDate() < from.getDate()) continue;
       return { date: probe, year: probe.getFullYear(), month: probe.getMonth() + 1 };
@@ -373,7 +378,8 @@ export function makeExam(template, input = {}) {
     targetDate: input.targetDate || (win ? toISODate(win.date) : ''),
     dateEstimated: input.dateEstimated ?? (input.targetDate ? false : Boolean(win)),
     registered: input.registered ?? input.status === 'registered',
-    registerDate: input.registerDate || '',
+    registerDate:input.registerDate||'',paymentDate:input.paymentDate||'',paid:!!input.paid,
+    registerEstimated:input.registerEstimated,paymentEstimated:input.paymentEstimated,
     notes: input.notes || '',
     linkedCertId: input.linkedCertId || null,
     createdAt: new Date().toISOString(),
@@ -382,6 +388,7 @@ export function makeExam(template, input = {}) {
 }
 
 export function examDaysLeft(exam) {
+  if(exam.status==='idea')return null;
   const d = parseDate(exam.targetDate);
   if (!d) return null;
   return daysFromToday(d);
@@ -459,7 +466,7 @@ export function summarize(state, now = today()) {
     .filter((e) => e.days !== null)
     .sort((a, b) => a.days - b.days);
 
-  const openExams = state.exams.filter((e) => ['idea', 'preparing', 'registered'].includes(e.status));
+  const openExams = state.exams.filter((e) => ['preparing', 'registered'].includes(e.status));
 
   const ceList = certs
     .map((c) => ({ cert: c, tpl: tpl(c), ce: ceProgress(c, tpl(c)) }))

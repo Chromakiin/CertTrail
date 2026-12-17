@@ -8,7 +8,11 @@ import { domainMeta, EXAM_STATUS_META, summarize } from '../model.js';
 import { ic, h, emptyState, fmtDays, fmtDate, domainChip, toast } from '../ui.js';
 import { icon, domainIcon } from '../icons.js';
 
+import {bindTimeline,agenda,timeline} from '../agenda.js'
 const KIND_META = {
+  exam:{label:'考试',icon:'target',color:'var(--accent)'},
+  register:{label:'考试报名',icon:'calendar',color:'var(--accent)'},
+  payment:{label:'考试缴费',icon:'calendar',color:'var(--accent)'},
   check:{label:'复核',icon:'calendar',color:'var(--accent)'},
   nationality:{label:'国籍提醒',icon:'calendar',color:'var(--accent)'},
   dues:{label:'组织缴费',icon:'calendar',color:'var(--accent)'},
@@ -32,7 +36,7 @@ function eventRow(ev, certs) {
   const overdue = ev.days < 0;
   const cls = overdue ? 'is-overdue' : ev.days <= 30 ? 'is-critical' : ev.days <= SOON ? 'is-warning' : '';
 
-  return `<a class="plan-row ${cls}" href="#/cert/${h(ev.certId)}" style="--dc:${domain.color}">
+  return `<a class="plan-row ${cls}" href="${ev.examId?'#/exams':'#/cert/'+h(ev.certId)}" style="--dc:${domain.color}">
     <div class="plan-row__date">
       <div class="plan-row__d">${fmtDate(ev.date, 'short')}</div>
       <div class="plan-row__rel">${h(fmtDays(ev.days, { long: true }))}</div>
@@ -87,7 +91,8 @@ export function render(ctx) {
     : null;
   const filterKind = app.query.planKind || 'all';
 
-  let events = summary.events.slice();
+  const all=agenda(state,summary),span=Number(app.query.planSpan)||18
+  let events = all;
   if (filterDomain) events = events.filter((e) => e.domainId === filterDomain);
   if (filterKind !== 'all') events = events.filter((e) => e.kind === filterKind);
 
@@ -95,7 +100,7 @@ export function render(ctx) {
   const hasAny = events.length > 0;
 
   /* 领域筛选项 */
-  const domainsInUse = [...new Set(summary.events.map((e) => e.domainId))]
+  const domainsInUse = [...new Set(all.map((e) => e.domainId))]
     .map((id) => domainMeta(id))
     .filter((d) => d.id !== 'other');
 
@@ -110,7 +115,7 @@ export function render(ctx) {
         ${ic(m.icon, { size: 13 })}${m.label}</button>`).join('');
 
   /* 备考日程 */
-  const examItems = summary.exams.upcoming.slice(0, 5);
+  const examItems = summary.exams.upcoming.filter(x=>events.some(e=>e.kind==="exam"&&e.examId===x.exam.id)).slice(0, 5);
   const examsBlock = examItems.length
     ? `<div class="plan-side__block">
         <div class="plan-side__title">${ic('target', { size: 15 })} 备考日程</div>
@@ -126,7 +131,7 @@ export function render(ctx) {
     : '';
 
   /* 继续教育学时未达标 */
-  const ceItems = summary.ce.list.filter((x) => x.ce.ratio < 1).slice(0, 5);
+  const ceItems = summary.ce.list.filter((x) => x.ce.ratio < 1&&events.some(e=>e.kind==='ce'&&e.certId===x.cert.id)).slice(0, 5);
   const ceBlock = ceItems.length
     ? `<div class="plan-side__block">
         <div class="plan-side__title">${ic('book', { size: 15 })} 待完成的继续教育</div>
@@ -179,16 +184,21 @@ export function render(ctx) {
       <div class="page-head__main">
         <h1 class="page-head__title">维护计划</h1>
         <p class="page-head__desc">
-          全部 ${summary.events.length} 个维护事项按时间排开。逾期的先处理，临期的排进日程。
+          当前筛选 ${events.length} / ${all.length} 项。逾期的先处理，临期的排进日程。
         </p>
       </div>
-      <div class="page-head__actions">
+      <div class="page-head__actions plan-actions">
         <button class="btn btn--secondary" data-act="export-ics">${ic('download', { size: 15 })}导出日历</button><small>含考试与维护事项名称。手动导入后请核对提醒。<a href="#/settings">设置系统通知与日历</a></small>
       </div>
     </div>
 
     ${statsBar}
 
+    <section class="card plan-time">
+      <div class="card__head"><strong>时间轴</strong><select class="select" aria-label="时间轴长度" data-span>
+      ${[6,12,18,24,36,48,60,72,84,96,108,120].map(n=>`<option value="${n}" ${span===n?'selected':''}>${n===6?'半年':n/12+' 年'}</option>`).join('')}
+      </select></div>${timeline(events,span)}
+    </section>
     <div class="plan-filters">
       <div class="plan-filters__row">${domainFilters}</div>
       <div class="plan-filters__row">${kindFilters}</div>
@@ -237,7 +247,7 @@ export function buildICS(events) {
     const count=(seen.get(base)||0)+1
     seen.set(base,count)
     const title=escapeICS(ev.title)
-    const timed=['expiry','exam','nationality','dues','check'].includes(ev.kind)
+    const timed=['expiry','exam','register','payment','nationality','dues','check'].includes(ev.kind)
     lines.push('BEGIN:VEVENT',`UID:${escapeICS(base+'-'+count)}@certtrail`,
       'DTSTAMP:'+new Date().toISOString().slice(0,19).replace(/[-:]/g,'')+'Z',
       (timed?'DTSTART:':'DTSTART;VALUE=DATE:')+toICSDate(d)+(timed?'T090000':''),
@@ -252,7 +262,9 @@ export function buildICS(events) {
 /* ══ 交互 ══ */
 
 export function mount({ root, app, render: rerender, store: s }) {
+  bindTimeline(root)
   store = s || store;
+  root.querySelector('[data-span]')?.addEventListener('change',e=>{app.query.planSpan=e.target.value;rerender()})
 
   root.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-act]');

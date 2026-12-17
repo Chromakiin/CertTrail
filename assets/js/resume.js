@@ -212,7 +212,7 @@ const focus=s=>directions.find(([pattern])=>pattern.test(s))
 const jobFocus=j=>focus(j.role)||focus(j.field)||focus(j.title)||[null,'任务规划、跨部门协作、进度管理','明确任务的交付标准和时间节点，协调相关人员处理进度偏差，汇总结果与后续改进建议。']
 export function resumeDraft(groups){
  const [jobs,edu,certs]=groups.map(g=>g.items.filter(r=>r.on))
- const j=jobs[0],major=edu.find(e=>e.major)?.major
+ const j=jobs.find(x=>x.title!=='其他')||jobs[0],major=edu.find(e=>e.major)?.major
  const credentials=certs.filter(c=>!c.status)
  const role=j?.role||''
  const primary=j?jobFocus(j):focus(major)||focus(credentials[0]?.title)
@@ -224,7 +224,7 @@ export function resumeDraft(groups){
    else if(/内审/.test(s))skills.add('体系内审')
    else if(focus(s))skills.add(focus(s)[1].split('、')[0])
  }
- const summary=[major&&major+'专业背景',j&&(role&&j.title!==role?'曾在'+j.title+'担任'+role:'有'+j.title+'相关经历'),credentials[0]&&'取得'+credentials[0].title].filter(Boolean).join('，')
+ const summary=[major&&major+'专业背景',j&&j.title!=='其他'&&(role&&j.title!==role?'曾在'+j.title+'担任'+role:'有'+j.title+'相关经历'),credentials[0]&&'取得'+credentials[0].title].filter(Boolean).join('，')
  return {role:role.slice(0,70),summary:((summary?summary+'。':'')+(primary?'工作中注重'+primary[1].replace(/、([^、]+)$/,'与$1')+'。':'')).slice(0,320),skills:[...skills].slice(0,6).join('  /  ')}
 }
 export function openResume(state){
@@ -232,7 +232,7 @@ export function openResume(state){
  const body=`<form class="cv-form">
  <div class="form-grid">${fields.map(([id,label,max])=>`<label class="field">${label}<input name="${id}" class="input" maxlength="${max}" value="${h(id==='name'?state.profile.name||'':'')}"></label>`).join('')}</div>
  <small>以下为本地生成的求职建议稿。请逐项核实职责和能力，补充真实成果。手动修改后请自行核对勾选范围。</small>
- <label class="field">核心能力<input name="skills" class="input" maxlength="120"></label>
+ <label class="field">核心能力<textarea rows="1" name="skills" class="input" maxlength="120"></textarea></label>
  <label class="field">职业概述<textarea name="summary" rows="2" maxlength="320" class="input" placeholder="概括专业方向、工作年限和代表成果"></textarea></label>
  ${groups.map((group,i)=>group.items.length?`<details open><summary>${group.label} <small data-count></small></summary>${group.items.map((r,j)=>`<div class="cv-choice"><label><input type="checkbox" name="pick${i}_${j}" ${r.on?'checked':''}><span><b>${h(r.title)}</b>${r.status?'（'+h(r.status)+'）':''}<small>${h(join(r.date,r.detail))}</small></span></label>${r.job?`<textarea class="input" rows="2" name="note${j}" maxlength="500" placeholder="工作职责与成果（选填）"></textarea>`:''}</div>`).join('')}</details>`:'' ).join('')}
  <small>仅导出勾选内容。本次补写信息不回存档案。导出文件未加密，请核对后再分享。</small>
@@ -240,11 +240,27 @@ export function openResume(state){
  modal(body,{title:'生成个人简历',size:'wide',footer:'<div class="cv-buttons"><button type="button" class="btn btn--ghost" data-preview-cv>预览</button><button class="btn btn--secondary" data-cv="docx">导出 Word</button><button class="btn btn--primary" data-cv="pdf">导出 PDF</button></div>',onMount(root){
    const form=root.querySelector('.cv-form')
    const edited=new Set()
+   const fitText=()=>{
+     for(const input of form.querySelectorAll('textarea')){
+       if(!input.offsetWidth)continue
+       input.style.height='auto'
+       input.style.height=(input.scrollHeight+3)+'px'
+     }
+   }
+   form.addEventListener('input',e=>{if(e.target.tagName==='TEXTAREA')fitText()})
+   form.addEventListener('toggle',fitText,true)
+   let width=0
+   const resize=new ResizeObserver(()=>{
+     if(!form.isConnected){resize.disconnect();return}
+     if(width!==form.clientWidth){width=form.clientWidth;fitText()}
+   })
+   resize.observe(form)
    form.addEventListener('input',e=>edited.add(e.target.name))
    groups[0].items.forEach((j,i)=>form.elements['note'+i].value=jobFocus(j)[2])
    const update=()=>{
      groups.forEach((g,i)=>g.items.forEach((r,j)=>r.on=form.elements['pick'+i+'_'+j].checked))
      for(const [k,v] of Object.entries(resumeDraft(groups)))if(!edited.has(k))form.elements[k].value=v
+     fitText()
      for(const d of form.querySelectorAll('details'))d.querySelector('[data-count]').textContent='已选 '+d.querySelectorAll('input:checked').length}
    update();form.addEventListener('change',update)
    form.addEventListener('submit',e=>e.preventDefault())

@@ -140,79 +140,42 @@ export function progressRing(ratio, opts = {}) {
   </svg>`;
 }
 
-/* ── 到期时间轴 ─────────────────────────────────────── */
-
-/**
- * 水平时间轴：把未来 18 个月压缩成等距刻度，把证件到期点画上去。
- * 今天固定在左侧 1/12 处，留出余量显示"已过期"。
- */
-export function expiryTimeline(events, opts = {}) {
-  const width = opts.width || 720;
-  const height = opts.height || 132;
-  const padL = 16;
-  const padR = 16;
-  const axisY = height - 44;
-  const usable = width - padL - padR;
-
-  const PAST = 180;     // 显示过去 180 天
-  const FUTURE = 540;   // 显示未来 540 天
-  const span = PAST + FUTURE;
-  const xOf = (days) => padL + ((days + PAST) / span) * usable;
-
-  const nowX = xOf(0);
-
-  // 月刻度
-  const ticks = [];
-  const startD = new Date();
-  startD.setDate(1);
-  for (let i = -6; i <= 18; i++) {
-    const d = new Date(startD.getFullYear(), startD.getMonth() + i, 1);
-    const days = Math.round((d - new Date(new Date().toDateString())) / 86400000);
-    if (days < -PAST || days > FUTURE) continue;
-    const x = xOf(days);
-    const isQuarter = d.getMonth() % 3 === 0;
-    ticks.push(
-      `<line x1="${r2(x)}" y1="${axisY - (isQuarter ? 8 : 4)}" x2="${r2(x)}" y2="${axisY + 4}" class="tl__tick"/>` +
-      (isQuarter
-        ? `<text x="${r2(x)}" y="${axisY + 18}" class="tl__ticklabel" text-anchor="middle">${d.getMonth() + 1}月</text>`
-        : '')
-    );
+// 刻度按实际日历月定位。左侧浅色区只作今天的参照，不改变事项筛选范围。
+import {addMonths,diffDays,toISODate} from './utils.js'
+export function expiryTimeline(rows,{start,months,width=720}){
+  const end=addMonths(start,months),days=diffDays(start,end)
+  const nowX=Math.min(124,width*.15),right=width-15,axisY=84
+  const xOf=d=>r2(nowX+(right-nowX)*d/days)
+  const spacing=(right-nowX)/months
+  const step=[1,3,6,12,24,36,60,120].find(n=>n*spacing>=42)||120
+  const ticks=[]
+  for(let i=1;i<=months;i++){
+    const d=new Date(start.getFullYear(),start.getMonth()+i,1)
+    const x=xOf(diffDays(start,d))
+    const major=(d.getFullYear()*12+d.getMonth())%step===0
+    if(!major&&spacing<6&&d.getMonth()%3)continue
+    ticks.push(`<line x1="${x}" x2="${x}" y1="${axisY-(major?8:4)}" y2="${axisY+4}" class="tl__tick"/>`)
+    if(major&&x>nowX+12&&x<width-17)ticks.push(`<text class="tl__ticklabel" x="${x}" y="${axisY+18}" text-anchor="middle">${step>=12||!d.getMonth()?d.getFullYear():d.getMonth()+1+'月'}</text>`)
   }
-
-  // 事件点（按天数排序，先远后近，避免遮挡）
-  const sorted = [...events]
-    .filter((e) => {
-      const d = e.days;
-      return typeof d === 'number' && d >= -PAST && d <= FUTURE;
-    })
-    .sort((a, b) => Math.abs(b.days) - Math.abs(a.days));
-
-  const dots = [];
-  let laneIdx = 0;
-  for (const e of sorted) {
-    const x = xOf(e.days);
-    const y = axisY - 18 - (laneIdx % 3) * 20;
-    laneIdx++;
-    const color = e.days < 0 ? 'var(--danger)' : e.days <= 30 ? 'var(--danger)'
-      : e.days <= 90 ? 'var(--warn)' : 'var(--ok)';
-    const radius = e.days < 0 ? 5.5 : e.days <= 90 ? 5 : 4;
-    dots.push(
-      `<g class="tl__dot"><circle cx="${r2(x)}" cy="${r2(y)}" r="${radius}" fill="${color}"/>` +
-      `<title>${esc(e.title)}（${e.days < 0 ? '已过期 ' + Math.abs(e.days) + ' 天' : e.days + ' 天后'}）</title></g>`
-    );
-  }
-
-  return `<svg class="timeline" viewBox="0 0 ${width} ${height}" role="img"
-    aria-label="证件到期时间轴，共 ${sorted.length} 个节点">
-    <rect x="${padL}" y="${axisY - 26}" width="${r2(nowX - padL)}" height="32"
-      fill="var(--danger)" opacity="0.05" rx="4"/>
-    <line x1="${padL}" y1="${axisY}" x2="${width - padR}" y2="${axisY}" class="tl__axis"/>
-    ${ticks.join('')}
-    <line x1="${r2(nowX)}" y1="${axisY - 34}" x2="${r2(nowX)}" y2="${axisY + 8}" class="tl__now"/>
-    <text x="${r2(nowX)}" y="${axisY + 30}" class="tl__nowlabel" text-anchor="middle">今天</text>
+  // 密集的日期分三层显示，超出三层的节点仍可在下方明细中逐个选取。
+  const lanes=[-100,-100,-100],dots=[]
+  rows.forEach((e,i)=>{
+    const x=xOf(e.days),lane=lanes.indexOf(Math.min(...lanes)),y=axisY-18-lane*22
+    lanes[lane]=x
+    const color=esc(e.color||'var(--accent)')
+    const tip=esc(e.title+' · '+e.date+' · '+(e.days?e.days+' 天后':'今天'))
+    dots.push(`<g class="tl__dot" style="color:${color}" tabindex="0" role="button" aria-label="${tip}" data-point="${i}">
+      <title>${tip}</title><circle cx="${x}" cy="${y}" r="11" fill="transparent"/>
+      <circle cx="${x}" cy="${y}" r="${e.days<=90?5:4}" fill="${color}"/></g>`)
+  })
+  return `<svg class="timeline" viewBox="0 0 ${width} 130" role="group" aria-label="时间轴，共 ${rows.length} 项">
+    <rect x="10" y="58" width="${nowX-10}" height="32" fill="var(--danger)" opacity=".05" rx="4"/>
+    <line x1="10" y1="84" x2="${right}" y2="84" class="tl__axis"/>${ticks.join('')}
+    <line x1="${nowX}" y1="50" x2="${nowX}" y2="92" class="tl__now"/>
+    <text x="${nowX}" y="119" class="tl__nowlabel" text-anchor="middle">今天</text>
     ${dots.join('')}
-    <text x="${width - padR}" y="${axisY + 30}" class="tl__ticklabel" text-anchor="end">未来 18 个月 →</text>
-  </svg>`;
+    <text x="${right}" y="119" class="tl__ticklabel" text-anchor="end">未来 ${months} 个月 · ${toISODate(end)} →</text>
+  </svg>`
 }
 
 /* ── 月度柱状 ───────────────────────────────────────── */

@@ -31,6 +31,7 @@ import {
 import { parseDate, today, fmtDate, addYears, diffDays, toISODate } from './utils.js';
 
 export const CHECK_STATE = {
+  owned:{label:'已有',tone:'accent',order:-1},
   ok: { label: '符合', tone: 'ok', order: 0 },
   warn: { label: '待确认', tone: 'warn', order: 1 },
   fail: { label: '不符合', tone: 'danger', order: 2 },
@@ -472,6 +473,21 @@ function routed(t,p,now){
 }
 
 export function checkEligibility(tpl, profile, asOf = today()) {
+  if(tpl?.id&&!tpl.examOnly&&profile?.certificates?.some(c=>!c.archived&&!c.pendingExam&&c.templateId===tpl.id))
+    return {state:'owned',summary:'已登记此证件',checks:[],variants:[],variant:null,note:tpl.requires?.note||''}
+  if(tpl?.id==='zhuanshengben-record'){
+    const records=profile?.educations||[],level=highestLevel(profile||{})
+    const associate=records.some(e=>e.level==='associate')
+    const higher=records.some(e=>educationRank(e.level)>educationRank('associate')&&(!e.graduateOn||e.graduateOn<=toISODate(asOf instanceof Date?asOf:parseDate(asOf)||today())))
+    const state=higher?'fail':associate?'warn':level?'fail':'unknown'
+    const need='普通专科应届毕业，具体以所在省份当年公告为准'
+    const have=level?educationName(level)+(associate?' · 有专科经历':' · 未登记专科'):'未填写学历'
+    const summary=higher?'已具本科或以上学历，请核对特殊报考政策':associate?'需核对应届身份与当地条件':'缺少专科经历'
+    const checks=[{key:'education',label:'升学起点',need,have,state,detail:summary}]
+    const age=checkAge(tpl.requires,profile||{},asOf)
+    if(age)checks.push(age)
+    return {state:age?.state==='fail'?'fail':state,summary,checks,variants:[],variant:null,note:need}
+  }
   if(tpl?.requires?.route)return routed(tpl,profile||{},asOf instanceof Date?asOf:parseDate(asOf)||today())
   if(tpl?.air&&tpl.requires.minAge){
     const age=checkAge(tpl.requires,profile,asOf)
@@ -549,7 +565,7 @@ export function needsAttention(result) {
  * 目录页的「只看我能报的」就用它。
  */
 export function partitionByEligibility(templates, profile) {
-  const out = { ok: [], fail: [], unknown: [], none: [] };
+  const out = { owned:[], ok: [], warn:[], fail: [], unknown: [], none: [] };
   for (const t of templates || []) {
     const r = checkEligibility(t, profile);
     (out[r.state] || out.none).push({ template: t, result: r });

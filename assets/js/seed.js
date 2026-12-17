@@ -687,7 +687,7 @@ export const CERT_TEMPLATES = [
     validity: { type: 'long' },
     continuingEducation: { required: true, cycleYears: 1, hoursPerCycle: 90, note: '每年继续教育不少于 90 学分，与初级会计要求一致' },
     renewal: { required: false, cycleYears: 0, note: '' },
-    exam: { months: [9], note: '一般每年 9 月考试，三个科目需在 2 个考试年度内通过', registrationNote: '报名一般在每年 3 月' },
+    exam: { months: [9], note: '一般每年 9 月考试，三个科目需在 2 个考试年度内通过', registrationNote: '2027 年 6 月 11 日至 7 月 2 日开放报名，报名与缴费分别于末日 12 时与 18 时截止。各地起始时间以公告为准。' },
     next: ['acc-senior', 'cpa', 'tax-agent'],
     aliases: ['中级职称', '会计师', '中级会计'],
     tips: '需同时满足学历与会计工作年限（大专 5 年、本科 4 年、硕士 1 年等）',
@@ -741,7 +741,7 @@ export const CERT_TEMPLATES = [
     validity: { type: 'long' },
     continuingEducation: { required: true, cycleYears: 1, hoursPerCycle: 40, note: '执业会员每年继续教育不少于 40 学时；非执业会员按中注协规定执行' },
     renewal: { required: true, cycleYears: 1, note: '执业会员须每年参加任职资格检查（年检）' },
-    exam: { months: [8], note: '专业阶段一般每年 8 月，综合阶段同年 8 月', registrationNote: '报名一般在每年 4 月，通过“注册会计师全国统一考试网上报名系统”' },
+    exam: { months: [8], note: '专业阶段一般每年 8 月，综合阶段同年 8 月', registrationNote: '2027 年 5 月 10 至 31 日报名，6 月 7 至 11 日补报名，6 月 15 至 30 日交费。其他年度请查中注协公告。' },
     next: [],
     aliases: ['注会', '注册会计师', 'CPA 证书'],
     tips: '专业阶段 6 科需在连续 5 个年度内通过，之后参加综合阶段考试',
@@ -3587,6 +3587,61 @@ for(const [base,ids,levels,title,short,papers] of [
  Object.assign(t,{id:base,levels,name:title,shortName:short,examName:title.replace('合格证书',''),subjects:papers,next,stage:base==='dalf'?2:1,languageOrder:base==='dalf'?2:1,aliases:[short,...levels.map(l=>short+' '+l),...rows.map(x=>x.name)],tips:'按原件选择等级和实际考试日期。',requires:{manual:true,note:'核对考点、场次及报考等级。'},exam:{months:base==='jlpt'?[7,12]:[],note:'按等级和考点公告核实',registrationNote:'请选择报考等级'},when:base==='jlpt'?'7、12 月参考':'以考点公告为准'})
 }
 for(const t of CERT_TEMPLATES)for(const key of ['next','outcomes'])if(t[key])t[key]=[...new Set(t[key].map(id=>legacyLevels[id]?.[0]||id).filter(id=>id!==t.id))]
+// 公告中的考期起止日，预填首日，个人批次仍以准考证为准。
+for(const [id,range] of Object.entries({'acc-junior':[5,15,17],'acc-intermediate':[9,4,5],'acc-senior':[5,15,15],cpa:[8,28,29]})){
+ const t=reviewed[id]
+ t.exam.windows={2027:range}
+}
+// 职业资格与执业登记分开。协会授衔、考评结合项目不按考试成绩直接授衔。
+DOMAIN_GROUPS.finance.push({id:'stat',name:'统计专业技术资格',en:'Statistics'},{id:'bank',name:'银行业专业人员',en:'Banking'})
+DOMAIN_GROUPS.construction.push({id:'consult',name:'工程咨询与估价',en:'Consulting and Valuation'},{id:'transport',name:'公路水运试验检测',en:'Transport Testing'})
+function expandCatalog(domain,group,id,title,short,issuer,stage,months,papers,tips,extra={}){
+ addItem(id,domain,group,title,short,issuer,[short],tips,{group,stage,examOnly:false,documentOnly:false,when:months.join('、')+' 月参考',
+  exam:{months,note:tips,registrationNote:tips},requires:{manual:true,note:tips},subjects:papers,passRule:'all',...extra})
+}
+const statPapers=[['统计学和统计法基础知识','统计专业知识和实务'],['统计基础理论及相关知识','统计工作实务'],['高级统计实务与案例分析']]
+for(const [i,level] of ['初级','中级','高级'].entries()){
+ const id='statistics-'+(i+1)
+ expandCatalog('finance','stat',id,level+'统计专业技术资格考试'+(i===2?'合格证明':'证书'),level+'统计','人力资源社会保障部、国家统计局',i+1,[6],statPapers[i],
+ ['高中及以上学历，核对当年报名公告。','核对学历、现职及统计相关工作年限。','考试合格后还需评审，合格证明不能代替高级统计师职称。'][i],{next:i<2?['statistics-'+(i+2)]:['stat-reviewed']})
+}
+const seniorStat=doc('stat-reviewed','finance','高级统计师职称证书','高级统计师','职称评审机构','评审通过后按证书登记。','stat')
+seniorStat.group='stat';seniorStat.stage=4
+const bankPapers=['银行业法律法规与综合能力',...['个人理财','公司信贷','个人贷款','风险管理','银行管理'].map(s=>'银行业专业实务（'+s+'）')]
+for(const [i,level] of ['初级','中级'].entries()){
+ expandCatalog('finance','bank','bank-'+(i+1),'银行业专业人员'+level+'职业资格证书',level+'银行','中国银行业协会',1+i,[6,10],bankPapers.slice(0,2),
+ (i?'按学历及银行相关工作年限核查。':'核对大专及以上学历要求。')+'法律法规与综合能力和专业实务至少一项，免考须获认可，取得证书需申请审核。',
+ {selectPapers:bankPapers,next:i?[]:['bank-2'],passRule:null})
+}
+expandCatalog('finance','practice','asset-valuer','资产评估师职业资格证书','资产评估师','中国资产评估协会',2,[9],['资产评估基础','资产评估相关知识','资产评估实务（一）','资产评估实务（二）'],'核对专科及以上学历、在读资格和免试科目。')
+for(const [abbr,cn,issuer,papers,months] of [
+ ['CFA','特许金融分析师','CFA Institute',['一级考试','二级考试','三级考试'],[2,5,8,11]],
+ ['FRM','金融风险管理师','GARP',['第一部分考试','第二部分考试'],[5,8,11]]
+]){
+ const code=abbr.toLowerCase(),note='分阶段报考，各级开放窗口不同。考试通过后还需核对工作经历、认证申请及会员要求。'
+ expandCatalog('finance','intl',code+'-exam',cn+'考试（'+abbr+'）',abbr+' 考试',issuer,2,months,papers.map(p=>abbr+' '+p),note,{examOnly:true,outcomes:[code],next:[code]})
+ const awarded=doc(code,'finance',cn+'（'+abbr+'）',abbr,issuer,note,'intl',[abbr])
+ awarded.group='intl';awarded.stage=3
+}
+const constructionIss='人力资源社会保障部、住房城乡建设部'
+for(const [code,specialty,short] of [
+ ['civil-port','土木工程师（港口与航道工程）','港航土木'],['civil-road','土木工程师（道路工程）','道路土木'],
+ ['elec-grid','电气工程师（发输变电）','发输变电'],['elec-supply','电气工程师（供配电）','供配电'],
+ ['utility-water','公用设备工程师（给水排水）','给水排水'],['utility-hvac','公用设备工程师（暖通空调）','暖通空调'],
+ ['utility-power','公用设备工程师（动力）','公用动力'],['chemical-design','化工工程师','注册化工'],['env-design','环保工程师','注册环保']
+]){
+ const title='注册'+specialty
+ expandCatalog('construction','design',code,title+'执业资格证书',short,constructionIss,2,[10,11],['公共基础','专业基础','专业知识（上）','专业知识（下）','专业案例（上）','专业案例（下）'],
+ '先核对专业、学历与从业年限。基础考试合格或获准免考后才能参加专业考试，各阶段以官方合格结论为准。',{passRule:null})
+}
+expandCatalog('construction','consult','investment-consultant','咨询工程师（投资）职业资格证书','投资咨询','中国工程咨询协会',2,[4],['宏观经济政策与发展规划','工程项目组织与管理','项目决策分析与评价','现代咨询方法与实务'],'按所学专业、学历和工程咨询业务年限核对报名与免试条件。')
+expandCatalog('construction','consult','property-valuer','房地产估价师职业资格证书','房地产估价师','住房城乡建设部、自然资源部',2,[11],['房地产制度法规政策','房地产估价原理与方法','房地产估价基础与实务','土地估价基础与实务'],'核对学历、原房地产或土地估价资格及免试范围。')
+const testPapers=['公共基础','道路工程','桥梁隧道工程','交通工程','水运结构与地基','水运材料']
+for(const [i,level] of ['助理试验检测师','试验检测师'].entries()){
+ expandCatalog('construction','transport','transport-test-'+(i+1),'公路水运工程'+level+'职业资格证书',level,'交通运输部、人力资源社会保障部',i+1,[10],testPapers.slice(0,2),
+ '按学历与试验检测工作年限核对。选择公共基础及对应专业，增项免考按当年规定。',{selectPapers:testPapers,next:i?[]:['transport-test-2']})
+}
+
 // No missing or text-only rule may silently qualify as eligible.
 for(const t of CERT_TEMPLATES){
  if(t.documentOnly||t.id==='bar'||t.requires&&Object.keys(t.requires).some(k=>k!=='note'))continue

@@ -97,7 +97,7 @@ export function treeScreen(list,state,sort){
  <div class="grove-hud"><div><strong>证件成长树</strong><small>${groups.length} 个领域　${list.length} 张证件</small></div>
  <div class="grove-zoom"><button data-zoom="-1" aria-label="缩小">−</button><button data-zoom="0" title="恢复自适应">适应</button><button data-zoom="1" aria-label="放大">＋</button></div></div>
  <div class="grove-window" tabindex="0" aria-label="左右滑动查看各领域的证件树"><div class="grove-track"></div></div>
- <div class="grove-bottom"><span>✦ 已取得　✧ 未取得</span><span>左右滑动　双指缩放</span></div>
+ <div class="grove-bottom"><span>✦ 已取得　✧ 未取得</span><span>左右滑动<span class="pinch-tip">　双指缩放</span></span></div>
  </div></section>`
 }
 export function bindGrove(root,list,state,open){

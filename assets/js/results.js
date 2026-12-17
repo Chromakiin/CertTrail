@@ -2,7 +2,7 @@ import {h} from './ui.js'
 import {TEMPLATE_MAP} from './seed.js'
 const provinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ')
 const number=x=>/^\d+(?:\.\d+)?$/.test(String(x))
-const cycles={'acc-junior':1,'acc-intermediate':2,'audit-jr':2,'audit-mid':2,cpa:5}
+const cycles={'statistics-1':2,'statistics-2':2,'acc-junior':1,'acc-intermediate':2,'audit-jr':2,'audit-mid':2,cpa:5}
 export function paperStates(t,rows=[],year=new Date().getFullYear()){
  const span=cycles[t?.id]
  const state=rows.map(x=>{
@@ -30,6 +30,7 @@ export function evaluate(t,rows){
  if(t?.choices&&required.some(n=>!t.choices.includes(n)))return {total,passed:false}
  let passed=!!t?.passRule&&required.length>0&&required.every(name=>rows.some(x=>x.name===name))&&states.every(x=>x==='通过'||x==='免考')&&states.includes('通过')
  if(t?.id==='acca')passed=false
+ if(t?.id?.startsWith('transport-test-'))passed=passed&&required.includes(t.subjects[0])&&required.some(n=>t.selectPapers.slice(1).includes(n))
  if(passed&&cycles[t.id]){
  const dates=rows.filter(x=>x.status!=='免考').map(x=>x.date)
  if(dates.some(Boolean)&&dates.some(d=>!d))passed=false

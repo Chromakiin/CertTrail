@@ -256,6 +256,7 @@ const sources = [
   path.join(root, 'desktop', 'NativeInit.cs'),
   path.join(root, 'desktop', 'Bundle.cs'),
   path.join(root, 'desktop', 'Shell.cs'),
+  path.join(root, 'desktop', 'Update.cs'),
   path.join(root, 'desktop', 'AssemblyInfo.cs'),
 ];
 
@@ -270,6 +271,7 @@ for (const { target, name } of targets) {
     '/out:' + exePath,
     '/reference:System.dll',
     '/reference:System.Core.dll',
+    '/reference:System.Web.Extensions.dll',
     '/reference:System.Drawing.dll',
     '/reference:System.Windows.Forms.dll',
     '/reference:' + path.join(sdkDir, 'Microsoft.Web.WebView2.Core.dll'),

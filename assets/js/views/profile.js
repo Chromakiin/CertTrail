@@ -261,11 +261,12 @@ function workCard(work, warns) {
 
 /** 资格体检：按状态统计 + 列出不符合 / 缺资料的证种 */
 function eligibilityPanel(profile) {
+  const held=new Set(profile.certificates?.filter(c=>!c.archived&&!c.pendingExam).map(c=>c.templateId))
   const rows = CERT_TEMPLATES
-    .filter((t) => t.requires&&!t.documentOnly)
+    .filter(t=>t.requires&&!t.documentOnly || held.has(t.id)&&!t.examOnly)
     .map((t) => ({ t, r: checkEligibility(t, profile) }));
 
-  const counts = { ok: 0, warn: 0, fail: 0, unknown: 0 };
+  const counts = { owned:0, ok: 0, warn: 0, fail: 0, unknown: 0 };
   for (const { r } of rows) counts[r.state] = (counts[r.state] || 0) + 1;
 
   const attention=rows.filter(({r})=>r.state!=='none')
@@ -275,19 +276,17 @@ function eligibilityPanel(profile) {
   const sections=DOMAINS.map(domain=>{
     const items=attention.filter(x=>x.t.domainId===domain.id)
     if(!items.length)return null
-    const failed=items.filter(x=>x.r.state==='fail').length
     return {primary:interest.has(domain.id),html:`<details class="check-group" data-check-section="${h(domain.id)}">
       <summary>${h(domain.name)}<small data-check-count>${items.length} 项</small></summary>
-      <div class="stack-2">${show(items.filter(x=>x.r.state!=='fail'))}
-       ${failed?`<details class="check-fails" data-check-section="fail:${h(domain.id)}"><summary>不符合条件 <small data-fail-count>${failed} 项</small></summary>${show(items.filter(x=>x.r.state==='fail'))}</details>`:''}</div></details>`}
-    function show(items){return `${items.map(({t,r})=>`<details class="elig-row" data-check-state="${r.state}" data-check-id="${t.id}" data-check-text="${h([domain.name,t.name,t.shortName,...t.aliases||[]].join(' ').toLowerCase())}" ><summary><span class="badge badge--${CHECK_STATE[r.state].tone}">${h(CHECK_STATE[r.state].label)}</span> <b class="elig-row__name">${h(t.name)}</b> <small>+${r.checks.length} 条</small></summary>
+      <div class="stack-2">${show(items)}</div></details>`}
+    function show(items){return `${items.map(({t,r})=>`<details class="elig-row" data-check-section="row:${h(t.id)}" data-check-state="${r.state}" data-check-id="${t.id}" data-check-text="${h([domain.name,t.name,t.shortName,...t.aliases||[]].join(' ').toLowerCase())}" ><summary><span class="badge badge--${CHECK_STATE[r.state].tone}">${h(CHECK_STATE[r.state].label)}</span> <b class="elig-row__name">${h(t.name)}</b> <small>${r.checks.length?"+ "+r.checks.length+" 条":"查看"}</small></summary>
  <div class="elig-row__detail">${h(r.summary)}${r.checks.map(c=>`<p>${h(c.label)} · 需 ${h(c.need)} · 现有 ${h(c.have)}</p>`).join('')}</div></details>`).join('')}`}
   }).filter(Boolean)
   const more=sections.filter(x=>!x.primary)
   return `<section class="profile-section">
     <div class="section__head">
       <div class="section__title">资格体检</div>
-      <div class="section__desc">共 ${rows.length} 项 · ${rows.filter(x=>x.t.requires.manual).length} 项需查公告。符合仅代表已登记条件通过初筛。</div>
+      <div class="section__desc">共 ${rows.length} 项 · ${rows.filter(x=>x.t.requires?.manual&&x.r.state!=='owned').length} 项需查公告。符合仅代表已登记条件通过初筛。</div>
     </div>
     <input class="input" type="search" aria-label="搜索资格体检" data-check-query placeholder="查证种或简称，如审计、CPA">
     <div class="elig-stat">
@@ -416,7 +415,7 @@ export function mount({ root, store: s, render: rerender }) {
      x.setAttribute('aria-pressed',String(x.dataset.filterCheck===filter))
      x.querySelector('b').textContent=counts[x.dataset.filterCheck]||0
    }
-   for(const group of root.querySelectorAll('.check-group,.check-fails,.check-more')){
+   for(const group of root.querySelectorAll('.check-group,.check-more')){
      const n=group.querySelectorAll('[data-check-state]:not([hidden])').length
      group.hidden=!n
      const count=group.querySelector(':scope > summary small')

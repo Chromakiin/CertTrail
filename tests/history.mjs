@@ -71,11 +71,11 @@ const w=store.addWork({field:'other',startOn:'2020-01-01',endOn:'2022-01-01',emp
 store.addWork({field:'other',startOn:'2021-01-01',endOn:'2023-01-01',employment:'兼职'});
 assert.equal(workYearsIn(store.state.profile),3);
 assert.equal(store.state.profile.works[1].partTime,true);
-assert.deepEqual(schoolInfo('北大').tags,['985','QS 前100 · 2027','Top2']);
+assert.deepEqual(schoolInfo('北大').tags,['公立','985','QS 前100 · 2027','Top2']);
 assert.ok(schoolInfo('复旦').tags.includes('华五'));
 assert.ok(schoolInfo('哈工大').groups.includes('C9'));
 assert.ok(schoolInfo('北航').tags.includes('国防七子'));
-assert.ok(schoolInfo('TUM').tags.includes('德国理工 TU9'));
+assert.ok(schoolInfo('TUM').tags.includes('德国理工大学联盟'));
 assert.ok(!schoolInfo('亚琛工业大学').tags.some(t=>t.includes('QS')));
 assert.ok(TEMPLATE_MAP['tef-canada'].outcomes.includes('pr-ca'));
 assert.ok(TEMPLATE_MAP['pr-ca'].documentOnly);

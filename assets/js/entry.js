@@ -34,6 +34,7 @@ const captions=Object.fromEntries(`民航驾驶与教员|Civil Aviation Pilots &
 建造师|Constructors
 监理 / 消防 / 安全|Supervision, Fire & Safety
 建筑师|Architects
+勘察设计|Survey and Design
 结构与岩土|Structural & Geotechnical Engineering
 水利水电|Water & Hydropower
 岗位证书|Job Certificates
@@ -222,6 +223,11 @@ const teas='茶类:绿茶 红茶 乌龙茶 白茶 黄茶 黑茶 再加工茶';
 assign('tea-review',grades+'|'+teas+'|审评方向或样茶');
 assign('tea-art',grades+'|茶艺服务或冲泡方向');
 assign('tea-process',grades+'|工种:茶叶初制工 茶叶精制工|'+teas+'|加工工艺');
+assign('asset-valuer','评估方向:企业价值 无形资产 机器设备 不动产')
+assign('investment-consultant','咨询方向:项目规划 投资估算 可行性研究')
+assign('property-valuer','评估方向:房地产 土地')
+assign('civil-road civil-port elec-grid elec-supply utility-water utility-hvac utility-power env-design chemical-design','勘察设计项目或执业方向')
+assign('statistics-1 statistics-2 statistics-3 stat-reviewed','统计方向:经济统计 社会统计 统计调查')
 assign('water-civil','水利专业:水利水电工程规划 水工结构 水利水电工程地质 水利水电工程移民 水利水电工程水土保持|勘察设计方向');
 assign('water-safe','岗位:主要负责人 项目负责人 专职安全生产管理人员|所在施工企业');
 assign('food-manager-skill',grades+'|环节:生产 销售 餐饮|管理范围');
