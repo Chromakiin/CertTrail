@@ -82,9 +82,9 @@ export function bindTools(store){
    if(!r.ok)throw new Error()
    const {tag_name:tag,draft,prerelease}=await r.json()
    if(draft||prerelease)throw new Error()
-   if(/^v\d+\.\d+\.\d+$/.test(tag)){online=tag;newer=tag.localeCompare('v1.25.0','en',{numeric:true})>0}
+   if(/^v\d+\.\d+\.\d+$/.test(tag)){online=tag;newer=tag.localeCompare('v1.30.0','en',{numeric:true})>0}
  }catch{}
- return modal(`<p>当前版本　<strong>v1.25.0</strong></p><p>最新版本　<strong>${h(online)}</strong></p>
+ return modal(`<p>当前版本　<strong>v1.30.0</strong></p><p>最新版本　<strong>${h(online)}</strong></p>
  <p>${newer?'确认后检查本站更新并刷新页面。本站部署可能晚于 GitHub 发布，请先保存资料。':online==='获取失败'?'请检查网络或稍后重试。':'当前无需升级。'}</p>
  <a href="${latest}" target="_blank" rel="noopener noreferrer">查看 GitHub 正式版</a>`,{title:'检查更新',footer:newer?'<button class="btn btn--primary" data-refresh-app>确认更新</button>':'',onMount(root){
  if(!newer)return

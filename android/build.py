@@ -15,7 +15,7 @@ jdk = Path(env['JAVA_HOME']) / 'bin'
 key = Path(env['CT_KEYSTORE']).resolve()
 if not key.is_file() or not env.get('CT_SIGN_PASS'):
     raise SystemExit('Set CT_KEYSTORE and CT_SIGN_PASS for alias certtrail')
-out = root / 'dist/CertTrail-1.25.0.apk'
+out = root / 'dist/CertTrail-1.30.0.apk'
 out.parent.mkdir(exist_ok=True)
 
 with TemporaryDirectory(dir=out.parent) as tmp:

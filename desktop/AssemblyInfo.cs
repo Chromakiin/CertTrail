@@ -18,9 +18,9 @@ using System.Runtime.InteropServices;
 
 // 版本号：主.次.修订.构建
 // FileVersion 是资源管理器里看到的「文件版本」；AssemblyVersion 是程序集身份。
-[assembly: AssemblyVersion("1.25.0.0")]
-[assembly: AssemblyFileVersion("1.25.0.0")]
-[assembly: AssemblyInformationalVersion("1.25.0")]
+[assembly: AssemblyVersion("1.30.0.0")]
+[assembly: AssemblyFileVersion("1.30.0.0")]
+[assembly: AssemblyInformationalVersion("1.30.0")]
 
 [assembly: ComVisible(false)]
 [assembly: Guid("7c1f3a52-9e04-4b6d-8a71-2d5c8f0e6b93")]

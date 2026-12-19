@@ -267,7 +267,7 @@ export function render(ctx) {
         <div class="settings-card__head">
           ${ic('cloud', { size: 16 })}
           <div>
-            <div class="settings-card__title">当前档案备份 · v1.25.0</div>
+            <div class="settings-card__title">当前档案备份 · v1.30.0</div>
 <label><input type="checkbox" id="encrypt" ${globalThis.localStorage?.getItem("ct.encrypt")!=="off"?"checked":""}> 加密整个档案备份（含附件和复制 JSON，适用于所有导出入口）</label>
 <p>电脑导出后，请将 JSON 文件通过 USB 或文件传输助手传至手机，在手机上用证迹打开或选择「从文件还原」。不会自动发送，含附件时建议加密。启用后文件和复制的 JSON 均须口令解密。本机工作数据不随备份加密。口令遗失无法恢复。已有档案时导入会另建档案。</p>
             <div class="settings-card__desc">
@@ -381,9 +381,9 @@ export function render(ctx) {
     </div>
 
     <div class="settings-version">
-            <button class="btn btn--secondary" data-ct="update">检查更新 · v1.25.0</button><p>仅点击检查时联系 GitHub，不发送档案。确认后下载并校验新版，Windows 替换程序并重启，安卓需按系统提示授权安装。网页端可刷新本站。更新前请备份。</p>
+            <button class="btn btn--secondary" data-ct="update">检查更新 · v1.30.0</button><p>仅点击检查时联系 GitHub，不发送档案。确认后下载并校验新版，Windows 替换程序并重启，安卓需按系统提示授权安装。网页端可刷新本站。更新前请备份。</p>
 
-      证迹 CertTrail · v1.25.0 · 本地版
+      证迹 CertTrail · v1.30.0 · 本地版
     </div>`;
 }
 
