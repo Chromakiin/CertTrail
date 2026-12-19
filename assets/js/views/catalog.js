@@ -1,11 +1,12 @@
-import {renderItems,entryGroups} from '../entry.js';
+import {openExamPlan} from './exams.js'
+import {domainTags,renderItems,documentGroups} from '../entry.js';
 /**
  * 证件目录：按「领域大类 → 证种」浏览，一键建档或加入考试追踪。
  *
  * 这是首次进入后的选择入口，也是日常"我还缺什么"的对照表。
  */
 import { domainMeta, nextExamWindow, ceProgress, certState } from '../model.js';
-import { DOMAINS, DOMAIN_MAP, CERT_TEMPLATES, templatesByDomain, templatesByDomainGroup, groupsOfDomain, TEMPLATE_MAP, LANGUAGE_GROUPS, LANGUAGE_GROUP_MAP } from '../seed.js';
+import { DOMAINS, DOMAIN_MAP, DOCUMENT_TEMPLATES, domainsOf, documentsIn as templatesByDomain, examsForDocument, TEMPLATE_MAP } from '../seed.js';
 import { checkEligibility, eligibilityBadge, needsAttention } from '../eligibility.js';
 import { profileHeadline } from '../eligibility.js';
 import { ic, h, emptyState, toast, modal, field, selectField, textareaField, readForm } from '../ui.js';
@@ -17,10 +18,11 @@ let navigateFn = null;
 
 /* ── 证种行 ── */
 
-function tplRow(tpl, owned, tracked, profile) {
+function tplRow(tpl, owned, tracked, profile, current) {
   const has = owned.has(tpl.id);
-  const tracking = tracked.has(tpl.id);
-  const win = nextExamWindow(tpl);
+  const related=examsForDocument(tpl)
+  const tracking=related.some(t=>tracked.has(t.id))
+  const win=related.length===1?nextExamWindow(related[0]):null;
   const elig = checkEligibility(tpl, profile);
   const badge = elig.state !== 'none' ? eligibilityBadge(elig) : null;
 
@@ -37,7 +39,7 @@ function tplRow(tpl, owned, tracked, profile) {
   return `<div class="tpl-detail" data-tpl="${h(tpl.id)}">
     <div class="tpl-detail__main">
       <div class="tpl-detail__head">
-        <span class="tpl-detail__name">${h(tpl.name)}</span>
+        <span class="tpl-detail__name">${h(tpl.name)}</span>${domainTags(tpl,current)}
         ${tpl.stage && !tpl.migration && !tpl.id.startsWith("caac-") ? `<span class="badge badge--muted">L${tpl.stage}</span>` : ''}
         ${badge ? `<span class="badge badge--${badge.tone}" title="${h(badge.text)}">资格：${h(badge.label)}</span>` : ''}
         ${has ? '<span class="badge badge--ok">已持有</span>'
@@ -46,19 +48,18 @@ function tplRow(tpl, owned, tracked, profile) {
       <div class="tpl-detail__meta">
         <span>${h(tpl.issuer || '—')}</span>
         ${tpl.kind ? `<span class="sep">·</span><span>${h(tpl.kind)}</span>` : ''}
-        <span class="sep">·</span><span>${tpl.examOnly ? h(tpl.outcomes.length?'后续可登记 · '+tpl.outcomes.map(id=>TEMPLATE_MAP[id].shortName).join(' / '):'无对应证件'):'有效期 '+h(validity)}</span>
+        <span class="sep">·</span><span>有效期 ${h(validity)}</span>
         ${ce ? `<span class="sep">·</span><span>继续教育 ${h(ce)}</span>` : ''}
         ${win ? `<span class="sep">·</span><span>${win.month} 月常规考试</span>` : ''}
       </div>
       ${tpl.tips ? `<div class="tpl-detail__tip">${h(tpl.tips)}</div>` : ''}
     </div>
     <div class="tpl-detail__actions">
-      ${tpl.examOnly ? '' : has
+      ${has
         ? `<a class="btn btn--ghost btn--sm" href="#/certs">查看</a>`
         : `<button class="btn btn--secondary btn--sm" data-act="new-from" data-tpl="${h(tpl.id)}">建档</button>`}
-      ${tpl.documentOnly ? '' : tracking
-        ? `<a class="btn btn--ghost btn--sm" href="#/exams">追踪中</a>`
-        : `<button class="btn btn--ghost btn--sm" data-act="track" data-tpl="${h(tpl.id)}">追踪考试</button>`}
+      ${related.length?`<details class="related-exams"><summary>关联考试 · ${related.length}</summary>
+        ${related.map(t=>`<button type="button" class="btn btn--ghost btn--sm" data-act="track" data-exam-type="${h(t.id)}">${h(t.examName||t.name)} · ${tracked.has(t.id)?'查看':'添加计划'}</button>`).join('')}</details>`:''}
     </div>
   </div>`;
 }
@@ -154,11 +155,11 @@ export function render(ctx) {
   const openKeys = new Set(String(app.query.open || '').split(',').filter(Boolean));
 
   const eligibleFilter = (t) => !onlyEligible || checkEligibility(t, profile).state==='ok';
-  const row = (t) => tplRow(t, owned, tracked, profile);
+  const row = (t) => tplRow(t, owned, tracked, profile, activeDomain);
 
   /* 搜索模式：全目录扁平列表 */
   if (q) {
-    const hits = CERT_TEMPLATES.filter((t) => {
+    const hits = DOCUMENT_TEMPLATES.filter((t) => {
       const hay = [t.name, t.shortName, t.issuer, t.kind, ...(t.aliases || [])].join(' ').toLowerCase();
       return hay.includes(q);
     }).filter(eligibleFilter);
@@ -180,7 +181,7 @@ export function render(ctx) {
             title: onlyEligible ? '这组条件下没有可报的证种' : '目录里没有这项',
             text: onlyEligible
               ? '试着在顶部关掉「只看可报」，或到「我的档案」补充学历、工作经历后再看。'
-              : `目录目前收录 ${CERT_TEMPLATES.length} 项证件和考试。找不到的可以手动建档，也可以报给我们补进目录。`,
+              : `目录目前收录 ${DOCUMENT_TEMPLATES.length} 项证件。找不到的可以手动建档，也可以报给我们补进目录。`,
             actions: `<div class="row-2">
               <button class="btn btn--primary" data-act="new-manual">${ic('plus', { size: 15 })}手动建档</button>
               <button class="btn btn--secondary" data-act="suggest-missing">${ic('help', { size: 15 })}报告缺失</button>
@@ -192,14 +193,14 @@ export function render(ctx) {
   if (activeDomain) {
     const domain = DOMAIN_MAP[activeDomain];
     if(domain.userDefined){
-      const docs=state.certificates.filter(c=>!c.archived&&c.domainId===domain.id)
-      const plans=state.exams.filter(e=>e.domainId===domain.id)
+      const docs=state.certificates.filter(c=>!c.archived&&domainsOf(c).includes(domain.id))
+
       return `<div class="section__head"><button class="btn btn--ghost" data-act="all-domains">返回全部领域</button><h2>${h(domain.name)}</h2></div>
       <button class="btn btn--primary" data-act="new-manual">＋ 手动建档</button>
       <h3>我的证件 · ${docs.length}</h3>${docs.map(c=>`<a class="tpl-row" href="#/certs/${encodeURIComponent(c.id)}">${h(c.name)}</a>`).join('')}
-      <h3>考试追踪 · ${plans.length}</h3>${plans.map(e=>`<a class="tpl-row" href="#/exams">${h(e.name)}</a>`).join('')}`
+`
     }
-    const groups = entryGroups(activeDomain,profile.nationality)
+    const groups = documentGroups(activeDomain,profile.nationality)
       .map(({ group, templates }) => ({
         group,
         list: templates
@@ -266,9 +267,9 @@ export function render(ctx) {
   /* 领域网格 */
   const selected = new Set(state.profile.domains.filter((id) => DOMAIN_MAP[id]));
   const tiles = DOMAINS.map((d) => {
-    const list = d.userDefined?state.certificates.filter(x=>x.domainId===d.id&&!x.archived):templatesByDomain(d.id);
-    const mine = list.filter((t) => owned.has(t.id)).length;
-    const tracking = list.filter((t) => tracked.has(t.id)).length;
+    const list = d.userDefined?state.certificates.filter(x=>domainsOf(x).includes(d.id)&&!x.archived):templatesByDomain(d.id);
+    const mine = d.userDefined?list.length:list.filter((t) => owned.has(t.id)).length;
+    const tracking = new Set(list.flatMap(examsForDocument).filter(t=>tracked.has(t.id)).map(t=>t.id)).size;
     const isOn = selected.has(d.id);
     return `<button class="domain-tile domain-tile--catalog" data-act="open-domain"
       data-domain="${h(d.id)}" style="--dc:${d.color}">
@@ -284,17 +285,17 @@ export function render(ctx) {
   }).join('');
 
   /* 统计条 */
-  const documents=CERT_TEMPLATES.filter(t=>!t.examOnly);
+  const documents=DOCUMENT_TEMPLATES;
   const totalOwned = documents.filter(t=>owned.has(t.id)).length;
-  const coverage = CERT_TEMPLATES.length ? Math.round((totalOwned / documents.length) * 100) : 0;
+  const coverage = DOCUMENT_TEMPLATES.length ? Math.round((totalOwned / documents.length) * 100) : 0;
 
   return `
     <div class="page-head">
       <div class="page-head__main">
         <h1 class="page-head__title">证件目录</h1>
         <p class="page-head__desc">
-          收录 ${CERT_TEMPLATES.length} 项证件和考试，覆盖 ${DOMAINS.length} 个领域。
-          证件可建档，考试可记录日期和成绩。
+          收录 ${DOCUMENT_TEMPLATES.length} 项证件，覆盖 ${DOMAINS.length} 个领域。
+          展开「关联考试」可添加备考计划。
         </p>
       </div>
     </div>
@@ -302,7 +303,7 @@ export function render(ctx) {
     <div class="catalog-stats">
       <div class="card card--pad">
         <div class="stat__label">目录收录</div>
-        <div class="stat__value">${CERT_TEMPLATES.length}<span class="stat__unit">项</span></div>
+        <div class="stat__value">${DOCUMENT_TEMPLATES.length}<span class="stat__unit">项</span></div>
         <div class="stat__foot">${DOMAINS.length} 个领域</div>
       </div>
       <div class="card card--pad">
@@ -403,23 +404,18 @@ export function mount({ root, app, render: rerender, store: s, navigate }) {
     if (act === 'new-from') {
       const tplId = btn.getAttribute('data-tpl');
       const tpl = TEMPLATE_MAP[tplId];
-      if (!tpl) return;
+      if (!tpl||tpl.examOnly) return;
       renderCertEditor(null, { templateId: tplId, domainId: tpl.domainId });
       return;
     }
 
     if (act === 'track') {
-      const tplId = btn.getAttribute('data-tpl');
-      const tpl = TEMPLATE_MAP[tplId];
-      if (!tpl) return;
-      const exists = store.state.exams.find((x) => x.templateId === tplId && ["idea","preparing","registered"].includes(x.status));
-      if (exists) {
-        toast('这项已经在考试追踪里了', { type: 'info' });
-        return;
-      }
-      store.addExam({ templateId: tplId, status: 'preparing' });
-      toast(`已加入考试追踪：${tpl.shortName || tpl.name}`, { type: 'ok' });
-      return;
+      const id=btn.dataset.examType
+      const existing=store.state.exams.find(x=>x.templateId===id&&['idea','preparing','registered'].includes(x.status))
+      if(existing){
+        sessionStorage.setItem('ct.focusLanguage',existing.id)
+        navigateFn('/exams')
+      }else openExamPlan(store,id)
     }
   });
 }

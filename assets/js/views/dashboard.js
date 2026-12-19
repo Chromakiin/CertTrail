@@ -71,15 +71,8 @@ export default function dashboardView(ctx) {
     { key: 'unknown', label: '待补充', value: summary.buckets.unknown, color: 'var(--ink-4)' },
   ].filter((s) => s.value > 0);
 
-  const legend = donutSlices
-    .map((s) => `<div class="legend-item">
-      <span class="legend-item__swatch" style="background:${s.color}"></span>
-      <span class="legend-item__label">${h(s.label)}</span>
-      <span class="legend-item__val">${s.value}</span>
-    </div>`)
-    .join('');
-
   const score = summary.healthScore;
+  const tone=score==null?'var(--line)':score>=85?'var(--ok)':score>=60?'var(--warn)':score>=35?'#d97706':'var(--danger)'
   const scoreLabel = score === null ? '—' : score >= 85 ? '状态很好' : score >= 60 ? '尚需留意' : score >= 35 ? '需要处理' : '情况紧急';
 
   /* ── 领域条 ── */
@@ -162,7 +155,7 @@ export default function dashboardView(ctx) {
 
     <div class="dash-grid">
       <!-- 健康总览 -->
-      <section class="card col-5 rise">
+      <section class="card col-4 rise">
         <div class="card__head">
           <div>
             <div class="card__title">证件健康度</div>
@@ -171,28 +164,28 @@ export default function dashboardView(ctx) {
         </div>
         <div class="card__body">
           <div class="health">
-            <div class="health__ring">
-              ${donutChart([
-                { key: 'good', label: '健康', value: score ?? 0, color: 'var(--accent)' },
-                { key: 'gap', label: '待改善', value: 100 - (score ?? 0), color: 'var(--line-strong)' },
-              ], { size: 168, thickness: 16, centerTop: '', centerBottom: '' })}
+            <div class="health__ring" title="证件健康度：${score==null?'暂无数据':score+'%'}">
+              <svg viewBox="0 0 168 168" role="img" aria-label="证件健康度" style="width:100%">
+                <title>证件健康度：${score==null?'暂无数据':score+'%'}</title>
+                <circle cx="84" cy="84" r="75" fill="none" stroke="var(--line)" stroke-width="14"/>
+                <circle cx="84" cy="84" r="75" fill="none" stroke="${tone}" stroke-width="14" pathLength="100" stroke-dasharray="${score||0} 100" transform="rotate(-90 84 84)"/>
+              </svg>
               <div class="health__center">
-                <div class="health__num" style="color:${score >= 60 ? 'var(--ok)' : score >= 35 ? 'var(--warn)' : 'var(--danger)'}">${score==null?'—':score+'%'}</div>
+                <div class="health__num" style="color:${tone}">${score==null?'—':score+'%'}</div>
                 <div class="health__cap">${score === null ? '暂无数据' : scoreLabel}</div>
               </div>
             </div>
-            <div class="health__legend">${legend || '<div class="text-sm text-muted">暂无证件</div>'}</div>
           </div>
         </div>
       </section>
 
       <!-- 状态分布环 -->
-      <section class="card col-4 rise rise-1">
+      <section class="card col-5 rise rise-1">
         <div class="card__head">
           <div><div class="card__title">状态分布</div><div class="card__sub">共 ${summary.total} 张</div></div>
         </div>
         <div class="card__body" style="display:grid;place-items:center;padding:var(--sp-4)">
-          ${donutChart(donutSlices.length ? donutSlices : [{ label: '无', value: 1, color: 'var(--line-strong)' }], {
+          ${donutChart(donutSlices, {
             size: 210, thickness: 24, centerTop: String(summary.total), centerBottom: '张证件',
           })}
           <div class="status-guide">${donutSlices.map((s,i)=>`<button type="button" data-status-index="${i}"><i style="background:${s.color}"></i>${h(s.label)} · ${s.value}</button>`).join('')}</div>
@@ -272,7 +265,7 @@ export default function dashboardView(ctx) {
       <!-- 领域分布 -->
       <section class="card col-7 rise rise-4">
         <div class="card__head">
-          <div><div class="card__title">领域分布</div><div class="card__sub">你覆盖了几个方向</div></div>
+          <div><div class="card__title">领域分布</div><div class="card__sub">跨领域分别展示，总数按证件去重</div></div>
           <div class="card__actions">
             <button class="btn btn--ghost btn--sm" data-act="go-catalog">目录 ${ic('arrowRight', { size: 14 })}</button>
           </div>
@@ -302,15 +295,25 @@ export function mount({ root, state, summary, navigate }) {
   bindTimeline(root)
   const hint=root.querySelector('[data-status-hint]')
   const parts=hint?.parentElement.querySelectorAll('.donut__slice')||[]
+  const labels=hint?.parentElement.querySelectorAll('[data-status-index]')||[]
+  let selected=-1
+  function select(i){
+    selected=selected===i?-1:i
+    parts.forEach((part,j)=>{
+      part.classList.toggle('picked',selected===j)
+      labels[j]?.setAttribute('aria-pressed',String(selected===j))
+    })
+    hint.textContent=selected<0?'点选色块查看状态占比':parts[i].getAttribute('aria-label')
+  }
   for(const [i,part] of parts.entries()){
     const msg=part.querySelector('title').textContent
-    const tip=msg+' · '+Math.round(Number(msg.split('：')[1].split(' ')[0])*100/(summary.total||1))+'%'
-    part.setAttribute('tabindex','0');part.setAttribute('aria-label',tip)
-    const label=root.querySelector('[data-status-index="'+i+'"]')
-    const show=()=>{if(summary.total)hint.textContent=tip}
-    if(label)label.onclick=show
-    part.onclick=part.onfocus=show
+    const tip=msg+' · '+Math.round(Number(part.dataset.count)*100/summary.total)+'%'
+    part.setAttribute('aria-label',tip)
+    part.querySelector('title').textContent=tip
+    if(labels[i])labels[i].onclick=()=>select(i)
+    part.onclick=()=>select(i)
   }
+  if(hint&&!parts.length)hint.textContent='暂无证件'
   root.addEventListener('click', (e) => {
     const bar=e.target.closest('[data-breakdown]')
     if(bar)bar.closest('.card').querySelector('output').textContent=bar.dataset.breakdown

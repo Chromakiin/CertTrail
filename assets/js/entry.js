@@ -1,7 +1,7 @@
 import {scores} from './results.js'
 import {addMonths,parseDate,toISODate,today} from './utils.js';
 import {h} from './ui.js';
-import {TEMPLATE_MAP,templatesByDomainGroup} from './seed.js';
+import {domainsOf,DOMAIN_MAP,catalogFor,TEMPLATE_MAP,templatesByDomainGroup} from './seed.js';
 
 // Preserve the catalog IDs and the old free-text level field for exports.
 const sections=[
@@ -12,7 +12,7 @@ const sections=[
  ['生产与经营许可','food-production-lic food-business-lic'],['保健食品注册','health-food-reg'],
  ['医师资格','asst-doctor doctor tcm-special'],['执业注册','doctor-practice'],
  ['幼儿园与小学','te-kinder te-primary'],['中学教师','te-junior te-senior'],['职业与高等教育','te-voc te-college'],
- ['网络与通信','hcia hcip ccna'],['云计算','aliyun-acp'],['特种设备作业','forklift-n1'],
+ ['网络与通信','hcia hcip ccna'],['云计算','aliyun-acp'],
  ['法律资格与执业','bar lawyer-practice'],['顾问与公证','legal-counsel notary'],
  ['来华留学本科入学','csca-record'],['中考与高考','zhongkao gaokao-record'],['专升本与继续教育','zhuanshengben-record self-study chengkao-record'],
  ['研究生招生','kaoyan-record kaobo-record'],['学位证书','ba-award ma-award phd-award'],['初高中与中职毕业证','junior-diploma high-school secondary-voc'],
@@ -86,14 +86,38 @@ const captions=Object.fromEntries(`民航驾驶与教员|Civil Aviation Pilots &
 机动车|Motor Vehicles
 农机|Agricultural Machinery
 船舶|Vessels
-航空器|Aircraft`.split('\n').map(line=>line.split('|')))
+航空器|Aircraft
+测绘、规划与环评|Surveying, Planning & Environmental Assessment
+出版与新闻|Publishing & Journalism
+计量与检测|Metrology & Testing
+知识产权|Intellectual Property
+人才与企业招聘|Talent & Corporate Recruitment`.split('\n').map(line=>line.split('|')))
 const progression='cet4 cet6 tem4 tem8 catti3 catti2 ielts ielts-gt ielts-selt toefl gre gmat sec-qual sec-registration fund-qual fund-registration econ-junior econ-intermediate econ-high jz2 jz2-reg jz1 jz1-reg zj2 zj2-reg zj1 zj1-reg arch2 arch2-reg arch1 arch1-reg struct-ii struct-ii-reg struct struct-reg civil-rock civil-rock-reg jl jl-reg fire1 fire1-reg safe-mid safe-mid-reg public-nutritionist registered-dietitian-tech registered-dietitian nurse nurse-reg nurse-title rk-junior rk-mid rk-network rk-senior rk-architect zhongkao gaokao-record junior-diploma high-school secondary-voc associate-degree bachelor-degree zikao-record master-degree doctor-degree'.split(' ')
 function orderGroup(rows){
  const rank=t=>progression.indexOf(t.id)
  return [...rows].sort((a,b)=>(rank(a)<0?999:rank(a))-(rank(b)<0?999:rank(b)))
 }
+export function documentGroups(domain,nationality){
+ return entryGroups(domain,nationality).map(({group,templates})=>({group,templates:templates.filter(t=>!t.examOnly)})).filter(g=>g.templates.length)
+}
 export function entryGroups(domain,nationality){
- return buildGroups(domain,nationality).map(({group,templates})=>({group:{...group,en:captions[group.name]||group.en},templates:orderGroup(templates)}))
+ const groups=buildGroups(domain,nationality)
+ const shared=catalogFor(domain).filter(t=>t.domainId!==domain)
+ for(const t of shared){
+   const group=t.relatedGroups[domain]
+   let target=groups.find(x=>x.group.id===group.id)
+   if(!target){
+     target={group,templates:[]}
+     groups.push(target)
+   }
+   target.templates.push(t)
+ }
+ return groups.map(({group,templates})=>({group:{...group,en:captions[group.name]||group.en},templates:orderGroup(templates)}))
+}
+export function domainTags(t,current){
+ const ids=domainsOf(t)
+ if(ids.length<2)return ''
+ return ids.filter(id=>id!==current).map(id=>`<span class="field-tag">${h(DOMAIN_MAP[id]?.name||id)}</span>`).join('')
 }
 function buildGroups(domain,nationality){
  const result=[];
@@ -163,6 +187,12 @@ export function renderItems(items,row,selected=()=>false){
    }).join('')
  }
  const fold=(title,rows,body,open=false)=>`<details class="identity-branch" ${open?'open':''}><summary>${h(title)}</summary>${body}</details>`;
+ if(items.some(t=>t.languageGroup==='translation')&&items.some(t=>t.catti||t.id.startsWith('sh-interpret-'))){
+   return [...new Set(items.map(t=>t.branch))].map(branch=>{
+     const part=items.filter(t=>t.branch===branch)
+     return fold(branch||'相关证件',part,part.map(row).join(''),part.some(selected))
+   }).join('')
+ }
  if(items.some(t=>t.isPassport||t.isVisa)){
    const visas=items.filter(t=>t.isVisa);
    const passports=items.filter(t=>!t.isVisa);
@@ -368,7 +398,7 @@ export function resolvePilot(id,value){
 }
 export function direction(t,value='',wizard=false,instructorOn=''){
  const id=t?.id||'';
- const spec=t?.choices||t?.selectPapers?'考试场次或备注':t?.levels?.length?'等级:'+t.levels.join(' ')+(t.domainId==='workplace'?'|软件版本、评价机构或备注':'|考点或分项等级'):id==='lang-fa'?'考试类别、考点及分项得分':t?.fee?'组织关系所在地或备注':options[id]||options[id.replace(/-reg$/,'')]||'专业、等级或备注';
+ const spec=t?.branch==='国际认证 · 按语言对'?'源语言、目标语言及认证方向':t?.branch?'考试批次、免试科目或评审单位':t?.grade?'考点或分项成绩备注':t?.choices||t?.selectPapers?'考试场次或备注':t?.levels?.length?'等级:'+t.levels.join(' ')+(t.domainId==='workplace'?'|软件版本、评价机构或备注':'|考点或分项等级'):id==='lang-fa'?'考试类别、考点及分项得分':t?.fee?'组织关系所在地或备注':options[id]||options[id.replace(/-reg$/,'')]||'专业、等级或备注';
  const parts=value.split(/\s*·\s*/).filter(Boolean);
  let hint='',rows='';
  for(const line of spec.split('|')){

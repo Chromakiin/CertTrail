@@ -7,20 +7,20 @@ import {schoolInput,schoolTags,bindSchools} from '../schools.js';
 import {paperInput,bindPapers} from '../papers.js';
 import {instructorExpiry,computeExpiry} from '../model.js';
 import {ageOn} from '../profile.js';
-import {extraFields,bindExtraFields,parentField,renderItems,entryGroups,direction,bindDirections,pilot,resolvePilot,dateText} from '../entry.js';
+import {domainTags,extraFields,bindExtraFields,parentField,renderItems,entryGroups,direction,bindDirections,pilot,resolvePilot,dateText} from '../entry.js';
 /**
  * 首次进入的引导：填基础档案 → 选领域 → 挑已有证种 → 建档。
  *
  * 四步走，但都可以跳过。基础档案（出生日期 / 学历含入学考试 / 工作经历）
  * 是后续资格门槛判定的唯一来源：填了之后目录和考试页都会按档案筛。
  */
-import { installDomains,makeDomain,domainCreator,domainInput, DOMAINS, DOMAIN_MAP, templatesByDomain, templatesByDomainGroup, TEMPLATE_MAP } from '../seed.js';
+import { installDomains,makeDomain,domainCreator,domainInput, DOMAINS, DOMAIN_MAP, domainsOf, catalogFor, TEMPLATE_MAP } from '../seed.js';
 import {
   makeEducation, makeWork, EDUCATION_LEVELS, ENTRANCE_EXAMS, WORK_FIELDS,
   majorList, entranceOptionsFor,
 } from '../profile.js';
 import { checkEligibility, eligibilityBadge } from '../eligibility.js';
-import { ic, h, toast } from '../ui.js';
+import { ic, h, toast, confirmDialog } from '../ui.js';
 import { domainIcon } from '../icons.js';
 import { toISODate, today, addYears } from '../utils.js';
 
@@ -137,7 +137,7 @@ function stepProfile() {
       </div>
     </div>
     <div class="wizard__foot">
-      <button class="btn btn--ghost" data-act="skip">跳过</button>
+      <button class="btn btn--ghost" data-act="skip-all">全部跳过</button><button class="btn btn--ghost" data-act="skip">跳过</button>
       <div class="row-2">
         <button class="btn btn--primary" data-act="next">
           下一步 ${ic('arrowRight', { size: 15 })}
@@ -172,7 +172,7 @@ function stepDomains() {
     <div class="wizard__foot">
       <button class="btn btn--ghost" data-act="back">${ic('arrowLeft', { size: 15 })}上一步</button>
       <div class="row-2">
-        <button class="btn btn--primary" data-act="next" ${draft.domains.size ? '' : 'disabled'}>
+        <button class="btn btn--ghost" data-act="skip">跳过</button><button class="btn btn--primary" data-act="next" ${draft.domains.size ? '' : 'disabled'}>
           下一步 ${ic('arrowRight', { size: 15 })}
         </button>
       </div>
@@ -194,7 +194,7 @@ function pickRow(t) {
   if(t.examOnly) return `<div class="tpl-pick ${on?'is-on':''}">
     <button class="tpl-row tpl-row--pick" data-act="pick-template" data-tpl="${h(t.id)}" aria-pressed="${on}">
     <span class="tpl-row__check">${on?'✓':''}</span><span class="tpl-row__main">
-    <span class="tpl-row__name">考试 · ${h(t.name)}</span>
+    <span class="tpl-row__name">考试 · ${h(t.name)}${domainTags(t)}</span>
     <span class="tpl-row__meta">${h(t.outcomes.map(id=>TEMPLATE_MAP[id].shortName).join(' / ') || '不对应证件')}</span></span></button>
     ${on?`<div class="tpl-pick__form">
     <label class="field">考试日期<input class="input" type="date" data-act="set-issued" data-tpl="${t.id}" value="${h(info.issuedOn)}"></label>
@@ -205,7 +205,7 @@ function pickRow(t) {
       aria-pressed="${on}">
       <span class="tpl-row__check">${on ? ic('check', { size: 11 }) : ''}</span>
       <span class="tpl-row__main">
-        <span class="tpl-row__name">${pilot(t.id)?'民用无人驾驶航空器操控员执照（CAAC）':h(t.name)}${badge ? ` <span class="badge badge--${badge.tone}" title="${h(badge.text)}">资格：${h(badge.label)}</span>` : ''}</span>
+        <span class="tpl-row__name">${pilot(t.id)?'民用无人驾驶航空器操控员执照（CAAC）':h(t.name)}${domainTags(t)}${badge ? ` <span class="badge badge--${badge.tone}" title="${h(badge.text)}">资格：${h(badge.label)}</span>` : ''}</span>
         <span class="tpl-row__meta">${h(t.issuer || '')}${t.mobility?' · '+h(t.mobility):''}${t.validity?.byAge ? ' · 按办证年龄' : t.validity?.type === 'long' ? ' · 长期有效' : t.validity?.years ? ` · ${t.validity.years} 年` : ''}</span>
       </span>
     </button>
@@ -241,13 +241,14 @@ function wizardDocs(){
 }
 function stepTemplates() {
   const chosen = [...draft.domains].map((id) => DOMAIN_MAP[id]).filter(Boolean);
+  const showIn=(t,id)=>t.id!=='caac-bvlos'&&(draft.domains.has(t.domainId)?t.domainId:chosen.find(d=>domainsOf(t).includes(d.id))?.id)===id;
 
   const groups = chosen.map((d) => {
-    const list = templatesByDomain(d.id).filter(t=>t.id!=="caac-bvlos");
+    const list = catalogFor(d.id).filter(t=>showIn(t,d.id));
     if(d.userDefined)return `<section class="tpl-group" data-key="${d.id}" data-ids=""><h3>${h(d.name)}</h3><small class="tpl-group__count"></small>${customArea(d.id)}</section>`
     if (!list.length) return '';
 
-    const subGroups = entryGroups(d.id,draft.profile?.nationality).map(g=>({...g,templates:g.templates.filter(t=>t.id!=="caac-bvlos")}));
+    const subGroups = entryGroups(d.id,draft.profile?.nationality).map(g=>({...g,templates:g.templates.filter(t=>showIn(t,d.id))})).filter(g=>g.templates.length);
     const count = rows => rows.filter(t=>draft.templates.has(t.id)).length;
     const inner = subGroups.map(({group,templates})=>{
       const key=d.id+'-'+group.id;
@@ -513,7 +514,7 @@ export function mount({ root, store, render: rerender, navigate }) {
       const id = btn.getAttribute('data-domain');
       if (draft.domains.has(id)) draft.domains.delete(id);
       else draft.domains.add(id);
-      if(!draft.domains.has(id))for(const t of templatesByDomain(id))draft.templates.delete(t.id);
+      if(!draft.domains.has(id))for(const t of catalogFor(id))if(!domainsOf(t).some(d=>draft.domains.has(d)))draft.templates.delete(t.id);
       btn.setAttribute('aria-pressed',String(draft.domains.has(id)));
       root.querySelector('[data-act="next"]').disabled=!draft.domains.size;
       return;
@@ -573,6 +574,20 @@ export function mount({ root, store, render: rerender, navigate }) {
       return;
     }
 
+    if (act === 'skip-all'){
+      confirmDialog({title:'跳过全部引导？',message:'未提交的内容不会保存。稍后可在个人档案中补填。',confirmText:'全部跳过'}).then(ok=>{
+        if(ok){draft=null;store.completeOnboarding({});location.hash='#/'}
+      })
+      return
+    }
+    if(act==='skip'&&draft.step===2){
+      draft.domains.clear()
+      for(const id of draft.templates)if(!draft.info[id]?.educationId)draft.templates.delete(id)
+      draft.custom=[]
+      draft.step=4
+      redraw()
+      return
+    }
     if (act === 'skip') {
       if (draft.step === 1) collectProfileForm(root);
       if(draft.step===3){draft.templates.clear();draft.custom=[]}

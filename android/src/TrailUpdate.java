@@ -12,11 +12,11 @@ import java.util.Locale;
 import org.json.*;
 
 final class TrailUpdate {
-    private final Activity host;
+    private final MainActivity host;
     private final String repo="https://github.com/Chromakiin/CertTrail/releases/download/";
     private boolean busy;
     private long pending=-1;
-    TrailUpdate(Activity a){host=a;}
+    TrailUpdate(MainActivity a){host=a;}
     private void ui(Runnable task){
         host.runOnUiThread(()->{if(!host.isFinishing()&&!host.isDestroyed())task.run();});
     }
@@ -70,10 +70,12 @@ final class TrailUpdate {
             return result;
         }
     }
-    void check(){
+    private void result(String phase,String tag,String info){
+        ui(()->{busy=false;host.updateStatus(phase,tag,0,info);});
+    }
+    void check(String requested){
         if(busy)return;
         busy=true;
-        android.widget.Toast.makeText(host,"正在检查 GitHub 正式版…",android.widget.Toast.LENGTH_SHORT).show();
         new Thread(()->{
             try{
                 String local=host.getPackageManager().getPackageInfo(host.getPackageName(),0).versionName;
@@ -81,23 +83,23 @@ final class TrailUpdate {
                 String tag=release.getString("tag_name");
                 if(!tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+")||release.getBoolean("draft")||release.getBoolean("prerelease"))throw new IOException();
                 String summary="当前版本　v"+local+"\n最新版本　"+tag;
-                if(compare(tag.substring(1),local)<=0){notice(summary+"\n当前无需升级。");return;}
+                if(compare(tag.substring(1),local)<=0){result("current",tag,"");return;}
                 String name="CertTrail-"+tag.substring(1)+".apk";
                 JSONArray assets=release.getJSONArray("assets");
                 for(int i=0;i<assets.length();i++){
                     JSONObject item=assets.getJSONObject(i);
                     if(!name.equals(item.getString("name")))continue;
                     String digest=item.optString("digest","");
-                    if(!digest.matches("sha256:[0-9a-f]{64}")){notice(summary+"\n尚无可校验的安卓安装包。");return;}
+                    if(!digest.matches("sha256:[0-9a-f]{64}")){result("error",tag,"尚无可校验的安卓安装包。");return;}
                     ui(()->{
                         busy=false;
-                        new AlertDialog.Builder(host).setTitle("发现新版").setMessage(summary+"\n确认后下载并校验安装包，再由系统确认安装。建议先备份。")
-                        .setNegativeButton("取消",null).setPositiveButton("确认更新",(dialog,which)->download(tag,name,digest)).show();
+                        if(tag.equals(requested))download(tag,name,digest);
+                        else host.updateStatus("ready",tag,0,"");
                     });
                     return;
                 }
-                notice(summary+"\n尚未提供安卓安装包。");
-            }catch(Exception e){notice("检查失败，请检查网络或稍后重试。");}
+                result("error",tag,"尚未提供安卓安装包。");
+            }catch(Exception e){result("error","","检查失败，请检查网络或稍后重试。");}
         }).start();
     }
     private DownloadManager manager(){return (DownloadManager)host.getSystemService(Context.DOWNLOAD_SERVICE);}
@@ -117,7 +119,13 @@ final class TrailUpdate {
                         if(cur==null||!cur.moveToFirst())throw new IOException();
                         int status=cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
                         if(status==DownloadManager.STATUS_FAILED)throw new IOException();
-                        if(status!=DownloadManager.STATUS_SUCCESSFUL)continue;
+                        if(status!=DownloadManager.STATUS_SUCCESSFUL){
+                            long size=cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+                            long done=cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+                            host.updateStatus("download",tag,size>0?(int)(100*done/size):0,"");
+                            continue;
+                        }
+                        host.updateStatus("verify",tag,100,"");
                     }
                     MessageDigest md=MessageDigest.getInstance("SHA-256");
                     try(InputStream in=host.getContentResolver().openInputStream(dm.getUriForDownloadedFile(id))){
@@ -127,12 +135,12 @@ final class TrailUpdate {
                     for(byte b:md.digest())hash.append(String.format(Locale.ROOT,"%02x",b&255));
                     if(!digest.equals(hash.toString()))throw new IOException();
                     final long ready=id;
-                    ui(()->{pending=ready;install(true);});return;
+                    ui(()->{pending=ready;host.updateStatus("ready",tag,0,"已校验，请按系统提示安装。");install(true);});return;
                 }
                 throw new IOException();
             }catch(Exception e){
                 if(id>=0)try{manager().remove(id);}catch(Exception ignored){}
-                notice("下载或完整性校验失败，未安装。请重试。");
+                result("error",tag,"下载或完整性校验失败，未安装。请重试。");
             }
         }).start();
     }

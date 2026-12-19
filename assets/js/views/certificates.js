@@ -1,3 +1,4 @@
+import {domainsOf} from '../seed.js'
 import {treeScreen,bindGrove} from '../grove.js'
 import {stage} from '../records.js'
 import {openBulk} from '../bulk.js';
@@ -40,6 +41,7 @@ function certCard(cert, ctx) {
     <div class="cert-card__top">
       <div style="flex:1;min-width:0">
         <div class="cert-card__name" title="${h(cert.name||tpl.name)}">${h(cert.name||tpl.name||'未命名证件')}</div>${stage(cert)?`<span class="badge badge--outline">${h(stage(cert))}</span>`:''}${cert.pendingExam?'<span class="badge badge--warn">成绩生成 · 待核对</span>':''}
+        ${domainsOf(cert).length>1?`<div class="cross-chips">${domainsOf(cert).map(id=>`<span>${h(domainMeta(id).name)}</span>`).join('')}</div>`:''}
         <div class="cert-card__issuer${tpl.mobility?' passport-score':''}">${h(tpl.mobility||cert.employer||cert.issuer||domain.name)}</div>
       </div>
       ${ce.required ? progressRing(Math.min(1, ce.ratio), { size: 42, thickness: 4 }) : ''}
@@ -90,21 +92,15 @@ function documentCards(list,ctx,attached){
  if(links.has(''))rows.push(folded('','护照 · 其他签证'));
  return rows.join('')
 }
-export function render(ctx) {
-  const { state, summary, app } = ctx;
-  const q = (app.query.q || '').trim().toLowerCase();
-  const domainFilter = app.query.domain || 'all';
-  const statusFilter = app.query.status || 'all';
-  const layoutValue=app.query.layout||globalThis.localStorage?.getItem('ct.certLayout')
-  const view=['list','tree'].includes(layoutValue)?layoutValue:'grid'
-  const sortMode = app.query.sort || 'urgency';
-
+function filteredCertificates(state,query,tree){
+  const q=(query.q||'').trim().toLowerCase()
+  const domainFilter=query.domain||'all',statusFilter=query.status||'all'
   let list = state.certificates.filter((c) => !c.archived);
-  if(view==='tree')return treeScreen(sortCertificates(list,sortMode),state,sortMode)
+
 
   /* 领域筛选 */
-  if (domainFilter !== 'all') {
-    list = list.filter((c) => c.domainId === domainFilter);
+  if (!tree && domainFilter !== 'all') {
+    list = list.filter(c=>domainsOf(c).includes(domainFilter));
   }
 
   /* 状态筛选 */
@@ -124,18 +120,31 @@ export function render(ctx) {
       const hay = [
         c.name, c.shortName, c.issuer, c.number, c.holder, c.level, c.notes,
         tpl.name, ...(tpl.aliases || []),
-        domainMeta(c.domainId).name,
+        ...domainsOf(c).map(id=>domainMeta(id).name),
       ].join(' ').toLowerCase();
       return hay.includes(q);
     });
   }
 
-  list = sortCertificates(list, sortMode);
+  return sortCertificates(list,query.sort||"urgency");
+
+}
+export function render(ctx) {
+  const { state, summary, app } = ctx;
+  const q = (app.query.q || '').trim().toLowerCase();
+  const domainFilter = app.query.domain || 'all';
+  const statusFilter = app.query.status || 'all';
+  const layoutValue=app.query.layout||globalThis.localStorage?.getItem('ct.certLayout')
+  const view=['list','tree'].includes(layoutValue)?layoutValue:'grid'
+  const sortMode = app.query.sort || 'urgency';
+
+  const list=filteredCertificates(state,app.query,view==='tree')
+  if(view==='tree')return treeScreen(list,state,sortMode)
 
   /* 领域计数（用于筛选芯片） */
   const domainCounts = new Map();
   for (const c of state.certificates.filter((x) => !x.archived)) {
-    domainCounts.set(c.domainId, (domainCounts.get(c.domainId) || 0) + 1);
+    for(const id of domainsOf(c))domainCounts.set(id,(domainCounts.get(id)||0)+1);
   }
   const trackedDomainIds = state.profile.domains.length
     ? state.profile.domains
@@ -245,7 +254,7 @@ export function render(ctx) {
 
 /* ── 交互 ── */
 export function mount({ root, app, navigate, render: rerender }) {
-  if(root.querySelector('.grove'))bindGrove(root,sortCertificates(store.state.certificates.filter(x=>!x.archived),app.query.sort||'urgency'),store.state,renderCertEditor)
+  if(root.querySelector('.grove'))bindGrove(root,filteredCertificates(store.state,app.query,true),store.state,renderCertEditor,app.query)
   root.querySelector('[data-manage]')?.addEventListener('click',()=>openBulk(store,'certificates',[...root.querySelectorAll('.cert-card[data-cert]')].map(x=>x.dataset.cert)));
   root.addEventListener('click', async (e) => {
     const editBtn = e.target.closest('[data-act="edit-cert"]');

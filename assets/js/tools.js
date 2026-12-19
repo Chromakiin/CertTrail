@@ -30,7 +30,7 @@ function password(create){
  }
  }}))
 }
-const latest='https://github.com/Chromakiin/CertTrail/releases/latest'
+
 export function backupName(person,secure,now=new Date()){
  const label=[person?.name,person?.version].filter(Boolean).join('-').normalize('NFC')
    .replace(/[\\/:*?"<>|\x00-\x1f]/g,'_').trim()
@@ -68,29 +68,6 @@ export function bindTools(store){
  if(!a)return
  try{
  if(a==='exit')return location.reload()
- if(a==='update'){
- if(!store.demo&&!await store.flush())return toast('档案尚未保存，暂不更新')
- if(window.CertTrailAndroid?.checkUpdate)return window.CertTrailAndroid.checkUpdate()
- if(window.__CERTTRAIL_DESKTOP__){
-   window.chrome.webview.postMessage('update')
-   return toast('正在检查 GitHub 正式版…')
- }
- let online='获取失败', newer=false
- toast('正在检查 GitHub 正式版…')
- try{
-   const r=await fetch('https://api.github.com/repos/Chromakiin/CertTrail/releases/latest',{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
-   if(!r.ok)throw new Error()
-   const {tag_name:tag,draft,prerelease}=await r.json()
-   if(draft||prerelease)throw new Error()
-   if(/^v\d+\.\d+\.\d+$/.test(tag)){online=tag;newer=tag.localeCompare('v1.30.0','en',{numeric:true})>0}
- }catch{}
- return modal(`<p>当前版本　<strong>v1.30.0</strong></p><p>最新版本　<strong>${h(online)}</strong></p>
- <p>${newer?'确认后检查本站更新并刷新页面。本站部署可能晚于 GitHub 发布，请先保存资料。':online==='获取失败'?'请检查网络或稍后重试。':'当前无需升级。'}</p>
- <a href="${latest}" target="_blank" rel="noopener noreferrer">查看 GitHub 正式版</a>`,{title:'检查更新',footer:newer?'<button class="btn btn--primary" data-refresh-app>确认更新</button>':'',onMount(root){
- if(!newer)return
- root.querySelector('[data-refresh-app]').onclick=async()=>{try{const reg=await navigator.serviceWorker?.getRegistration();await reg?.update();location.reload()}catch{toast('站点更新失败，请检查网络')}}
- }})
- }
  if(store.demo)return toast('请先退出示例')
  if(a==='demo'){
  if(!store.state.onboarded&&document.querySelector('#wizard')&&!await confirmDialog({title:'进入示例？',message:'示例独立运行，退出后恢复已保存的原档。未提交的引导内容不会保留。'}))return
@@ -131,4 +108,70 @@ export function bindTools(store){
  }
  }catch(err){toast(err.message,{type:'err'})}
  })
+}
+
+const localVersion='v1.30.0'
+let phase='idle',online='',progress=0,detail='',inSettings=false
+const nativeUpdate=()=>window.CertTrailAndroid?.checkUpdate||window.__CERTTRAIL_DESKTOP__
+function updateState(next,tag='',pct=0,message=''){
+ phase=next
+ if(tag)online=tag
+ progress=Math.max(0,Math.min(100,Number(pct)||0))
+ detail=message
+ paintUpdate()
+}
+function paintUpdate(){
+ const ready=phase==='ready',busy=['checking','download','verify'].includes(phase)
+ const side=document.querySelector('[data-update-side]')
+ if(side){
+   side.hidden=!ready
+   side.style.display=ready?'inline-flex':'none'
+   side.textContent='↓ 新版本 '+online
+   side.onclick=()=>{location.hash='#/settings';requestAnimationFrame(()=>document.querySelector('[data-update-panel]')?.scrollIntoView({block:'center'}))}
+ }
+ const panel=document.querySelector('[data-update-panel]')
+ if(!panel)return
+ const btn=panel.querySelector('button')
+ panel.querySelector('strong').textContent=online||(phase==='error'?'暂不可用':'查询中…')
+ panel.querySelector('small').textContent=detail||({ready:nativeUpdate()?'更新前请备份。Windows 校验后自动重启，安卓需系统确认安装。':'确认后刷新本站，部署时间可能晚于 GitHub。',current:'当前无需升级',checking:'正在查询 GitHub 正式版',download:'下载完成后自动校验 SHA-256',verify:'正在校验安装包',error:'查询失败，请检查网络后重试。'}[phase]||'')
+ btn.disabled=busy
+ btn.style.setProperty('--done',(phase==='verify'?100:progress)+'%')
+ btn.textContent=({ready:'确认更新',checking:'检查中…',download:progress?'下载中 '+progress+'%':'正在下载…',verify:'校验中…',error:'重新检查'}[phase]||'检查更新')
+ btn.onclick=async()=>{
+   if(!ready)return checkVersion()
+   if(!storeForUpdate.demo&&!await storeForUpdate.flush())return toast('档案尚未保存，暂不更新')
+   if(phase!=='ready')return
+   updateState('download')
+   try{
+    if(window.CertTrailAndroid)return window.CertTrailAndroid.applyUpdate(online)
+    if(window.__CERTTRAIL_DESKTOP__)return window.chrome.webview.postMessage('install:'+online)
+    const reg=await navigator.serviceWorker?.getRegistration()
+    await reg?.update()
+    location.reload()
+   }catch{updateState('error',online,0,'更新失败，请重试。')}
+ }
+}
+async function checkVersion(){
+ if(['checking','download','verify'].includes(phase))return
+ online=''
+ updateState('checking')
+ try{
+   if(window.CertTrailAndroid)return window.CertTrailAndroid.checkUpdate()
+   if(window.__CERTTRAIL_DESKTOP__)return window.chrome.webview.postMessage('update')
+   const r=await fetch('https://api.github.com/repos/Chromakiin/CertTrail/releases/latest',{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
+   if(!r.ok)throw Error()
+   const {tag_name:tag,draft,prerelease}=await r.json()
+   if(draft||prerelease||!/^v\d+\.\d+\.\d+$/.test(tag))throw Error()
+   updateState(tag.localeCompare(localVersion,'en',{numeric:true})>0?'ready':'current',tag)
+ }catch{updateState('error')}
+}
+let storeForUpdate
+export function mountUpdate(store){
+ storeForUpdate=store
+ window.ctUpdate=updateState
+ const settings=!!document.querySelector('[data-update-panel]')
+ const enter=settings&&!inSettings
+ inSettings=settings
+ paintUpdate()
+ if(enter||phase==='idle'&&nativeUpdate()&&!store.demo)checkVersion()
 }

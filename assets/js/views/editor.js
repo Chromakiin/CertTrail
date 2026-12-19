@@ -4,13 +4,13 @@ import {readScores,fillResults,evaluate,recalculate} from '../results.js'
 import {nationalityForm,changeClock} from '../nationality.js';
 import {paperInput,bindPapers} from '../papers.js';
 import {ageOn} from '../profile.js';
-import {extraFields,bindExtraFields,parentField,renderItems,entryGroups,direction,bindDirections,pilot,resolvePilot,dateText} from '../entry.js';
+import {domainTags,extraFields,bindExtraFields,parentField,renderItems,documentGroups,direction,bindDirections,pilot,resolvePilot,dateText} from '../entry.js';
 /**
  * 证件录入 / 编辑表单。
  * 分「基本信息 / 有效期 / 维护要求 / 备注附件」四段，
  * 选模板后自动带出有效期与继续教育要求，用户可逐项覆盖。
  */
-import { DOMAINS, TEMPLATE_MAP, templatesByDomain } from '../seed.js';
+import { DOMAINS, TEMPLATE_MAP, documentsIn } from '../seed.js';
 import { computeExpiry, daysLeft } from '../model.js';
 import { stageLabel } from '../identity.js';
 import { modal, toast, ic, h, field, selectField, textareaField, readForm, confirmDialog } from '../ui.js';
@@ -29,7 +29,8 @@ export function renderCertEditor(cert = null, preset = {}) {
   const files=[...(cert?.attachments||[])];
 
   const initialDomain = cert?.domainId || preset.domainId || store.state.profile.domains[0] || 'language';
-  const initialTpl = cert?.templateId || preset.templateId || '';
+  const requested = cert?.templateId || preset.templateId || '';
+  const initialTpl=TEMPLATE_MAP[requested]?.examOnly?'':requested;
   // 已有的签注记录里最近一次，用于回填"上次签注日期"
   const lastRenewal = [...(cert?.renewals || [])]
     .filter((r) => r && r.date && r.effective !== false)
@@ -155,6 +156,9 @@ export function renderCertEditor(cert = null, preset = {}) {
 
 
       </details>
+      <details class="fold"><summary>领域标签<small data-cross-count></small></summary>
+      <p class="field__hint">同一张证件可显示在多个领域，编辑和提醒只保留一份。</p>
+      <div class="cross-options" data-cross></div></details>
       <details class="fold"><summary>备注<small>选填</small></summary>
       ${textareaField({
         label: '备注',
@@ -187,8 +191,19 @@ export function renderCertEditor(cert = null, preset = {}) {
       const panel=menu.querySelector('.type-options');
       const slot=form.querySelector('#directions');
       form.addEventListener('submit',e=>e.preventDefault());
+      const cross=form.querySelector('[data-cross]')
+      const countCross=()=>{form.querySelector('[data-cross-count]').textContent='已关联 '+cross.querySelectorAll(':checked').length+' 个'}
+      cross.onchange=countCross
       const caption=()=>{
         const t=TEMPLATE_MAP[tplSel.value];
+        const primary=t?.domainId||domainSel.value
+        const key=primary+':'+tplSel.value
+        if(cross.dataset.key!==key){
+          cross.dataset.key=key
+          const checked=(cert&&cert.templateId===(t?.id||null)?cert.crossDomains:null)??t?.crossDomains??[]
+          cross.innerHTML=DOMAINS.filter(d=>d.id!==primary).map(d=>`<label><input type="checkbox" value="${h(d.id)}" ${checked.includes(d.id)?'checked':''}>${h(d.name)}</label>`).join('')
+          countCross()
+        }
         display.textContent=t?(pilot(t.id)?'民用无人驾驶航空器操控员执照（CAAC）':t.name):'选择'+(domainSel.selectedOptions[0]?.textContent||'')+'证件或手动录入';
       };
       slot.addEventListener('change',e=>{if(e.target.name==='nationalityRule')changeClock(e.target,store.state.profile.birthDate)});
@@ -247,11 +262,12 @@ export function renderCertEditor(cert = null, preset = {}) {
 
       /* 模板下拉随领域联动 */
       const fillTemplates = (domainId, selected) => {
-        const list = templatesByDomain(domainId).filter(t=>!t.examOnly);
-        panel.innerHTML='<button type="button" data-type="">手动录入</button>'+entryGroups(domainId,store.state.profile.nationality).map(({group,templates})=>{
+        const list = documentsIn(domainId);
+        if(selected&&TEMPLATE_MAP[selected]&&!TEMPLATE_MAP[selected].examOnly&&!list.includes(TEMPLATE_MAP[selected]))list.push(TEMPLATE_MAP[selected]);
+        panel.innerHTML='<button type="button" data-type="">手动录入</button>'+documentGroups(domainId,store.state.profile.nationality).map(({group,templates})=>{
           const items=templates.filter(t=>!t.examOnly&&t.id!=='caac-bvlos');
           if(!items.length)return '';
-          return `<details><summary>${h(group.name)}${group.en?' · '+h(group.en):''} · ${items.length}</summary>${renderItems(items,t=>`<button type="button" data-type="${h(t.id)}">${pilot(t.id)?'民用无人驾驶航空器操控员执照（CAAC）':h(t.name)}</button>`)}</details>`;
+          return `<details><summary>${h(group.name)}${group.en?' · '+h(group.en):''} · ${items.length}</summary>${renderItems(items,t=>`<button type="button" data-type="${h(t.id)}">${pilot(t.id)?'民用无人驾驶航空器操控员执照（CAAC）':h(t.name)}${domainTags(t,domainId)}</button>`)}</details>`;
         }).join('');
         tplSel.innerHTML = `<option value="">— 手动录入 —</option>` +
           list.map((t) => `<option value="${h(t.id)}" ${t.id === selected ? 'selected' : ''}>${h(t.name)}</option>`).join('');
@@ -538,7 +554,8 @@ export function renderCertEditor(cert = null, preset = {}) {
           ceCycleYears: Number(data.ceCycleYears) || 0,
           remindDays: data.remindDays === '' ? null : Number(data.remindDays),
           notes: data.notes || '',
-          domainId: form.querySelector('[name="_domain"]').value,
+          domainId: TEMPLATE_MAP[tplSel.value]?.domainId||domainSel.value,
+          crossDomains:[...cross.querySelectorAll(':checked')].map(el=>el.value),
           templateId: form.querySelector('[name="_template"]').value || null,
           reviewNote:'',
         };
@@ -570,6 +587,7 @@ export function renderCertEditor(cert = null, preset = {}) {
           store.updateCertificate(cert.id, payload);
           toast('已保存修改');
         } else {
+          if(preset.outcomeExamId&&preset.templateId===payload.templateId)payload.outcomeExamId=preset.outcomeExamId
           const created = store.addCertificate(payload, payload.templateId);
           toast(`已添加「${created.name}」`);
         }

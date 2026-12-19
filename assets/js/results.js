@@ -1,6 +1,6 @@
 import {h} from './ui.js'
 import {TEMPLATE_MAP} from './seed.js'
-const provinces='北京 天津 河北 山西 内蒙古 辽宁 吉林 黑龙江 上海 江苏 浙江 安徽 福建 江西 山东 河南 湖北 湖南 广东 广西 海南 重庆 四川 贵州 云南 西藏 陕西 甘肃 青海 宁夏 新疆'.split(' ')
+import {provinces} from './forecast.js'
 const number=x=>/^\d+(?:\.\d+)?$/.test(String(x))
 const cycles={'statistics-1':2,'statistics-2':2,'acc-junior':1,'acc-intermediate':2,'audit-jr':2,'audit-mid':2,cpa:5}
 export function paperStates(t,rows=[],year=new Date().getFullYear()){
@@ -97,7 +97,7 @@ export function scores(t={},info={},edu=false,planning=false){
  ${planning&&t.levels?.length?choice("考试等级","languageLevel",t.levels,info.languageLevel):""}
  ${mode?`<label class="field">高考选科方案<select class="select" data-grad="gaokaoMode">${['3+1+2','3+3','自定义'].map(s=>`<option ${mode===s?'selected':''}>${s}</option>`).join('')}</select></label><small>语数外加三门选考。3+1+2 先选物理或历史，再选四选二。3+3 按省份选三科，技术仅限适用地区。历史文理综合等请选自定义。</small>`:''}
  ${t.id==='kaoyan-record'?`<div class="form-grid">${edu?'':choice('学习方式','studyMode',['全日制','非全日制'],info.studyMode)}${choice('报考项目','gradProgram',programs,info.gradProgram)}</div><small>以招生目录为准。已填科目会保留，请核对。</small>`:''}
- ${t.id==='province-exam'?`<select class="select" aria-label="报考省份" data-province><option value="">报考省份</option>${provinces.map(x=>`<option ${x===info.province?'selected':''}>${x}</option>`).join('')}</select>`:''}
+ ${!planning&&t.id==='province-exam'?`<select class="select" aria-label="报考省份" data-province><option value="">报考省份</option>${provinces.map(x=>`<option ${x===info.province?'selected':''}>${x}</option>`).join('')}</select>`:''}
  <div class="ct-actions">${edu||info.educationId?'':`<input class="input" aria-label="名次" placeholder="名次（选填）" data-rank value="${h(info.rank||'')}">`}<small data-source-label>${h(source)}</small><button type="button" class="btn btn--ghost" data-sum>重新合计</button></div>
  <details ${t.choices?'open':''}><summary>科目明细 <span data-paper-count>${rows.length} 科</span></summary><small>${t.minimum?'百分制单科 60 分合格。':'请按成绩单选择通过或未通过。'}${cycles[t.id]?' 有效期按 '+cycles[t.id]+' 个考试年度核对，请填单科日期。':''} 折算分请手填。</small>
  <div data-rows>${rows.map((r,i)=>row(r,i,mode)).join('')}</div>

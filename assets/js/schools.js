@@ -1,3 +1,4 @@
+import {regionalAliases} from './schoolData.js'
 import {h} from './ui.js';
 import {mainland,overseas,rankings,synonyms} from './schoolData.js'
 const schools=[["北京大学",985,"Peking University"],
@@ -245,6 +246,7 @@ const schools=[["北京大学",985,"Peking University"],
 ["都柏林大学",null,"University College Dublin"],
 ["达特茅斯学院",null,"Dartmouth College"]];
 const ivy=new Set('哈佛大学 耶鲁大学 普林斯顿大学 康奈尔大学 布朗大学 哥伦比亚大学 宾夕法尼亚大学 达特茅斯学院'.split(' '));
+const ivyPlus=new Set([...ivy,'麻省理工学院','斯坦福大学','芝加哥大学','杜克大学']);
 const aliases={
  北京大学:'北大 PKU',清华大学:'清华 THU',中国人民大学:'人大 中国人大 RUC',上海交通大学:'上海交大 上交大 上交 SJTU',浙江大学:'浙大 ZJU',南京大学:'南大 NJU',复旦大学:'复旦 FDU',中国科学技术大学:'中科大 中国科大 USTC',北京航空航天大学:'北航 BUAA',北京理工大学:'北理工',北京师范大学:'北师大 BNU',武汉大学:'武大 WHU',华中科技大学:'华科 华中大 HUST',华东师范大学:'华东师大 ECNU',华南理工大学:'华南理工 SCUT',哈尔滨工业大学:'哈工大 哈工大深圳 哈尔滨工业大学（深圳） 哈尔滨工业大学（威海） HIT',西安交通大学:'西安交大 西交大 XJTU',电子科技大学:'成电 UESTC',四川大学:'川大',中山大学:'中大 SYSU',厦门大学:'厦大 XMU',东南大学:'东大 SEU',天津大学:'天大',重庆大学:'重大',吉林大学:'吉大',山东大学:'山大',中国科学院大学:'国科大 UCAS',国防科技大学:'中国人民解放军国防科技大学 国防科学技术大学',华北电力大学:'华北电力大学（保定） 华电',上海体育学院:'上海体育大学',海军军医大学:'第二军医大学',空军军医大学:'第四军医大学',南方科技大学:'南科大 SUSTech',北京邮电大学:'北邮',上海财经大学:'上财',对外经济贸易大学:'对外经贸',中央财经大学:'央财',香港大学:'港大 HKU',香港中文大学:'港中文 CUHK',香港科技大学:'港科大 HKUST',香港理工大学:'港理工 PolyU',香港城市大学:'港城大 CityU',台湾大学:'国立台湾大学 台大',麻省理工学院:'麻省理工 MIT',哈佛大学:'哈佛 Harvard',哥伦比亚大学:'哥大 Columbia',宾夕法尼亚大学:'宾大 UPenn',达特茅斯学院:'达特茅斯大学 Dartmouth',布朗大学:'布朗 Brown',普林斯顿大学:'普林斯顿 Princeton',康奈尔大学:'康奈尔 Cornell',耶鲁大学:'耶鲁 Yale',斯坦福大学:'斯坦福 Stanford',牛津大学:'牛津 Oxford',剑桥大学:'剑桥 Cambridge',伦敦帝国理工学院:'帝国理工 帝国理工学院 IC ICL',新加坡国立大学:'新国立 NUS',南洋理工大学:'新加坡南洋理工大学',伦敦大学学院:'伦敦大学学院 UCL',伦敦国王学院:'KCL',伦敦政治经济学院:'伦敦政经 LSE',苏黎世联邦理工学院:'苏黎世联邦理工 ETH',英属哥伦比亚大学:'不列颠哥伦比亚大学 UBC',加州大学伯克利分校:'加州大学伯克利 UCB Berkeley',加州大学洛杉矶分校:'UCLA',卡内基梅隆大学:'CMU',伊利诺伊大学厄巴纳香槟分校:'UIUC',新南威尔士大学:'UNSW',加州大学圣迭戈分校:'加州大学圣地亚哥分校 UCSD',约翰斯霍普金斯大学:'约翰霍普金斯大学 JHU',慕尼黑工业大学:'TUM',东京大学:'东大日本',密歇根大学安娜堡分校:'密歇根大学 UMich',首尔大学:'首尔国立大学 首尔大',巴黎文理研究大学:'巴黎文理研究大学 PSL'
 };
@@ -253,7 +255,7 @@ const clubs={
  'C9':'北京大学 清华大学 复旦大学 上海交通大学 浙江大学 南京大学 中国科学技术大学 哈尔滨工业大学 西安交通大学',
  '华五':'复旦大学 上海交通大学 浙江大学 南京大学 中国科学技术大学',
  '国防七子':'北京航空航天大学 北京理工大学 哈尔滨工业大学 哈尔滨工程大学 西北工业大学 南京航空航天大学 南京理工大学',
- '澳洲八校联盟':'新南威尔士大学 墨尔本大学 悉尼大学 澳大利亚国立大学 莫纳什大学 昆士兰大学 西澳大学 阿德莱德大学',
+ '澳洲八大':'新南威尔士大学 墨尔本大学 悉尼大学 澳大利亚国立大学 莫纳什大学 昆士兰大学 西澳大学 阿德莱德大学',
  '两财一贸':'中央财经大学 上海财经大学 对外经济贸易大学',
  '五院四系':'中国政法大学 西南政法大学 华东政法大学 中南财经政法大学 西北政法大学 北京大学 中国人民大学 武汉大学 吉林大学',
  '建筑老八校':'清华大学 东南大学 天津大学 同济大学 华南理工大学 哈尔滨工业大学 重庆大学 西安建筑科技大学',
@@ -289,7 +291,41 @@ for(const [n,en] of overseas){
  for(const v of [en,en.replace(/^The /,''),en.replace(/ *\([^)]*\)$/,'')])if(v)keys.set(norm(v),bySchool.get(n))
 }
 Object.assign(synonyms,{'都柏林大学学院':'都柏林大学','中国科技大学':'中国科学技术大学','成均馆':'成均馆大学','台湾大学（台大）':'台湾大学','国立台湾大学':'台湾大学','加州大学戴维斯':'加州大学戴维斯分校','伊利诺伊大学香槟':'伊利诺伊大学厄巴纳-香槟分校'})
+Object.assign(synonyms,{
+  "Arizona State University Campus Immersion": "亚利桑那州立大学",
+  "Indiana University–Purdue University-Indianapolis": "印第安纳大学印第安纳波利斯分校",
+  "Oklahoma State University-Main Campus": "俄克拉荷马州立大学",
+  "Pennsylvania State University-Main Campus": "宾夕法尼亚州立大学",
+  "Purdue University-Main Campus": "普渡大学",
+  "The Catholic University of America": "美国天主教大学",
+  "University of Cincinnati-Main Campus": "辛辛那提大学",
+  "Weill Medical College of Cornell University": "威尔康奈尔医学院",
+  "The University of Adelaide": "阿德莱德大学",
+  "University of Adelaide": "阿德莱德大学",
+  "西安大略大学": "韦仕敦大学",
+  "University of Western Ontario": "韦仕敦大学",
+  "加拿大女王大学": "女王大学（加拿大）",
+  "皇后大学": "女王大学（加拿大）",
+  "University of Montreal": "蒙特利尔大学",
+  "Laval University": "拉瓦尔大学",
+  "萨省大学": "萨斯喀彻温大学",
+  "UBC": "英属哥伦比亚大学",
+  "UofT": "多伦多大学",
+  "RIT": "罗切斯特理工学院",
+  "SJSU": "圣何塞州立大学",
+  "UNSW": "新南威尔士大学",
+  "ANU": "澳大利亚国立大学",
+  "UWA": "西澳大学",
+  "UQ": "昆士兰大学",
+  "USyd": "悉尼大学",
+  "UniMelb": "墨尔本大学",
+  "Monash": "莫纳什大学"
+})
 for(const [key,n] of Object.entries(synonyms))if(bySchool.has(n))keys.set(norm(key),bySchool.get(n))
+for(const [alias,name] of regionalAliases){
+ const key=norm(alias)
+ if(!keys.has(key))keys.set(key,bySchool.get(name))
+}
 for(const [n,row] of bySchool)keys.set(norm(n),row)
 export function schoolInfo(value){
  const row=keys.get(norm(value));if(!row)return null;
@@ -301,9 +337,10 @@ export function schoolInfo(value){
  if(rankBySchool.has(name))tags.push(rankBySchool.get(name));
  const groups=Object.entries(clubs).filter(([,names])=>names.split(' ').includes(name)).map(([label])=>label);
  groups.push(...memberships.get(name)||[])
+ if(ivyPlus.has(name))groups.push('常春藤扩展（Ivy Plus）');
  if(ivy.has(name))groups.push('常春藤联盟');
  if(['北京大学','清华大学'].includes(name))groups.push('Top2');
- const featured=['Top2','华五','国防七子','C9','两财一贸','五院四系','建筑老八校','常春藤联盟','罗素集团','澳洲八校联盟','德国理工大学联盟','美国大学协会','赠地大学','R1研究型大学'].find(t=>groups.includes(t));
+ const featured=['Top2','华五','国防七子','C9','两财一贸','五院四系','建筑老八校','常春藤联盟','常春藤扩展（Ivy Plus）','罗素集团','澳洲八大','德国理工大学联盟','加拿大U15','美国大学协会','赠地大学','研究型一类（R1）','研究型二类（R2）'].find(t=>groups.includes(t));
  if(featured)tags.push(featured);
  return {name,tags,groups,project,type};
 }
@@ -332,6 +369,10 @@ export function bindSchools(root){
   const hits=new Set();
   const token=norm(v)
   if(token){
+    if(token==='ntnu'){
+      hits.add('台湾师范大学')
+      hits.add('挪威科技大学')
+    }
     if(keys.has(token))hits.add(keys.get(token)[0])
     for(const prefix of [true,false])for(const [key,row] of keys){
       if(hits.size>=8)break

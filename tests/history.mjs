@@ -34,9 +34,8 @@ assert.equal(educationLevel(zju,'ba-award'),'全日制 · 工学 · 浙江大学
 assert.equal(educationLevel({...zju,school:'其他高校'},'ba-award'),'全日制 · 其他高校 食品科学与工程专业');
 assert.equal(mergeEducationLevel('全日制 · 农学 · 原院校','全日制 · 工学 · 原院校','非全日制 · 工学 · 新院校'),'非全日制 · 农学 · 新院校');
 const ja=englishGroups.find(g=>g.group.id==='ja').templates
-assert.equal(ja.length,1)
-assert.deepEqual(ja[0].levels,['N5','N4','N3','N2','N1'])
-assert.deepEqual(englishGroups.find(g=>g.group.id==='es').templates[0].levels,['A1','A2','B1','B2','C1','C2'])
+assert.deepEqual(ja.filter(t=>t.languageBase==='jlpt').map(t=>t.grade),['N5','N4','N3','N2','N1'])
+assert.deepEqual(englishGroups.find(g=>g.group.id==='es').templates.filter(t=>t.languageBase==='dele').map(t=>t.grade),['A1','A2','B1','B2','C1','C2'])
 store.persist=()=>{};
 const birth='1999-08-31';
 const original={birthDate:birth,level:'bachelor',entranceExam:'gaokao'};

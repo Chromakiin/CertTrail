@@ -187,7 +187,14 @@ namespace CertTrail
                 if (new Uri(args.Source).Host != Program.VirtualHost) return;
                 string msg;
                 try { msg = args.TryGetWebMessageAsString(); } catch { return; }
-                if(msg=="update" && new Uri(args.Source).Scheme=="https"){var check=CertTrail.Update.Check(this);return;}
+                if((msg=="update"||msg.StartsWith("install:")) && new Uri(args.Source).Scheme=="https"){
+                    var check=CertTrail.Update.Check(this,msg=="update"?"":msg.Substring(8),(phase,tag,percent,detail)=>{
+                        if(IsDisposed||Disposing)return;
+                        var json=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(new object[]{phase,tag,percent,detail});
+                        core.ExecuteScriptAsync("window.ctUpdate && window.ctUpdate.apply(null,"+json+")");
+                    });
+                    return;
+                }
                 if(msg=="off"){ tray.Visible=false; return; }
                 if(msg!="due" && msg!="on") return;
                 tray.Visible=true;

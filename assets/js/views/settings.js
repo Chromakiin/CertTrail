@@ -4,7 +4,7 @@
  * 这个应用没有账号、没有云同步，数据全在本机浏览器里。
  * 所以"备份"是这里最重要的一块——清一次浏览器数据就什么都没了。
  */
-import { makeDomain,domainCreator,domainInput,domainAddButton, DOMAINS, CERT_TEMPLATES, CATALOG_VERSION, DOMAIN_MAP } from '../seed.js';
+import { domainsOf,makeDomain,domainCreator,domainInput,domainAddButton, DOMAINS, DOCUMENT_TEMPLATES, EXAM_TEMPLATES, CATALOG_VERSION, DOMAIN_MAP } from '../seed.js';
 import { ic, h, toast, confirmDialog, fmtDate } from '../ui.js';
 import { icon, domainIcon } from '../icons.js';
 import { formatBytes, pickFile } from '../utils.js';
@@ -43,7 +43,7 @@ function buildFeedback(kind = 'blank', pending = []) {
   const lines = [
     `${FEEDBACK_KINDS[kind] || '【反馈】'} 证迹 CertTrail`,
     '',
-    `目录版本：v${CATALOG_VERSION}　收录：${CERT_TEMPLATES.length} 个证种 / ${DOMAINS.length} 个领域`,
+    `目录版本：v${CATALOG_VERSION}　收录：${DOCUMENT_TEMPLATES.length} 个证种 / ${EXAM_TEMPLATES.length} 项考试 / ${DOMAINS.length} 个领域`,
     `浏览器：${navigator.userAgent}`,
     '',
     kind === 'missing'
@@ -158,7 +158,7 @@ export function render(ctx) {
 
   const domainToggles = DOMAINS.map((d) => {
     const on = profile.domains.includes(d.id);
-    const count = state.certificates.filter((c) => c.domainId === d.id && !c.archived).length;
+    const count = state.certificates.filter((c) => domainsOf(c).includes(d.id) && !c.archived).length;
     return `<button class="dom-toggle ${on ? 'is-on' : ''}" data-act="toggle-domain" data-domain="${d.id}"
       aria-pressed="${on}" style="--dc:${d.color}">
       <span class="dom-toggle__icon">${domainIcon(d.id, { size: 15 })}</span>
@@ -184,6 +184,11 @@ export function render(ctx) {
       </div>
     </div>
 
+    <div class="card update-panel" data-update-panel>
+      <div><b>软件更新</b><p>当前版本　v1.30.0　 · 　最新版本　<strong>查询中…</strong></p>
+      <small aria-live="polite"></small></div>
+      <button class="btn btn--primary" disabled>检查中…</button>
+    </div>
     <div class="settings-layout">
 
       <section class="settings-card">
@@ -380,11 +385,7 @@ export function render(ctx) {
 
     </div>
 
-    <div class="settings-version">
-            <button class="btn btn--secondary" data-ct="update">检查更新 · v1.30.0</button><p>仅点击检查时联系 GitHub，不发送档案。确认后下载并校验新版，Windows 替换程序并重启，安卓需按系统提示授权安装。网页端可刷新本站。更新前请备份。</p>
-
-      证迹 CertTrail · v1.30.0 · 本地版
-    </div>`;
+`;
 }
 
 function fmtDaysDiff(iso) {

@@ -15,7 +15,7 @@
 import {nations} from './nations.js'
 import { ID_CARD_LADDER, PASSPORT_LADDER } from './identity.js';
 
-export const CATALOG_VERSION = 5;
+export const CATALOG_VERSION = 7;
 
 export const DOMAINS = [
   {
@@ -163,6 +163,7 @@ export const LANGUAGE_GROUPS = [
   { id: 'ja', name: '日语', en: '日本語' },
   { id: 'ko', name: '韩语', en: '한국어' },
   { id: 'pt', name: '葡萄牙语', en: 'Português' },
+  { id: 'translation', name: '翻译', en: 'Translation & Interpreting' },
   { id: 'other', name: '其他语种', en: 'Other Languages' },
 ];
 
@@ -3642,14 +3643,265 @@ for(const [i,level] of ['助理试验检测师','试验检测师'].entries()){
  '按学历与试验检测工作年限核对。选择公共基础及对应专业，增项免考按当年规定。',{selectPapers:testPapers,next:i?[]:['transport-test-2']})
 }
 
+// 高校专业统测与社会语言能力考试分开。月份仅作查公告提醒。
+for(const [code,language,months,reg] of [
+ ['en','英语',[6,3],[11,11]],['ja','日语',[6,12],[3,9]],['fr','法语',[5,3],[12,12]],
+ ['de','德语',[6,4],[3,9]],['ru','俄语',[5,3],[11,11]],['es','西班牙语',[6,3],[3,11]],
+ ['ko','朝鲜语',[5,11],[3,10]],['ar','阿拉伯语',[5,3],[3,10]]
+]){
+ const prefix=code==='en'?'tem':'major-'+code+'-'
+ for(const [i,level] of [4,8].entries()){
+  const id=prefix+level, label=language+'专业'+(i?'八':'四')+'级'
+  const t=CERT_TEMPLATES.find(x=>x.id===id)
+  const group=code==='ar'?'other':code
+  const note=code==='ko'&&i?'朝鲜语专业全日制本科在校生或符合条件的应届毕业生，须通过专业四级。':
+    language+'专业本科'+(i?'四':'二')+'年级在校生初筛。'+(code==='en'?'上一年已报名正考但未通过或缺考，通常仅次年可补考一次，不顺延。':code==='ja'?'补考通常限上一年参加正考未通过者。':code==='fr'?'上年报考未通过者可核实一次补考资格，专八不要求通过专四。':'补考、往届和特殊学籍须按本校当年通知核实。')
+  const data={majorTest:{code,language,level,register:reg[i]},requires:{note,majorTest:true},tips:note,
+   when:months[i]+' 月参考',exam:{months:[months[i]],note,registrationNote:'约'+(reg[i]>months[i]?'上年':'')+reg[i]+'月向学校确认报名、缴费安排。'}}
+  if(code==='en'){
+    data.exam.windows={2027:i?[3,20,20]:[6,13,13]}
+    data.exam.note='2027 年'+(i?'3 月 20 日':'6 月 13 日')+'考试，报名缴费以考点通知为准。'+note
+  }
+  if(t){Object.assign(t,data);continue}
+  const aliases=[label,language+'专'+(i?'八':'四')]
+  if(code==='ko')aliases.push('韩语专业'+(i?'八':'四')+'级','韩语专'+(i?'八':'四'))
+  if(code==='ja')aliases.push('NSS'+level,'NSS-'+level)
+  if(code==='fr')aliases.push('TFS'+level)
+  CERT_TEMPLATES.push({id,domainId:'language',languageGroup:group,group,name:label+'考试',examName:label+'考试',shortName:aliases[1],aliases,
+   issuer:'高校'+language+'专业考试机构',kind:'水平评价',stage:i+1,validity:{type:'long'},continuingEducation:{required:false,cycleYears:0,hoursPerCycle:0,note:''},renewal:{required:false,cycleYears:0,note:''},
+   examOnly:false,documentOnly:false,subjects:[label+'统测'],next:i?[]:[prefix+'8'],...data})
+ }
+}
+const accaSession=CERT_TEMPLATES.find(x=>x.id==='acca')
+Object.assign(accaSession,{when:'3、6、9、12 月参考',exam:{months:[3,6,9,12],note:'季考场次，随时机考请按预约日期修改。',registrationNote:'提前约两个月核对常规报名与缴费。'}})
 // No missing or text-only rule may silently qualify as eligible.
 for(const t of CERT_TEMPLATES){
  if(t.documentOnly||t.id==='bar'||t.requires&&Object.keys(t.requires).some(k=>k!=='note'))continue
  t.requires={manual:true,note:t.requires?.note||t.exam?.registrationNote||t.exam?.note||'尚未配置可自动判断的条件，请核对当年报名公告。'}
 }
+// 分级目录。未定级的旧记录继续通过原模板读取，不推测成绩。
+const languageRoots={}
+const deleDates=[
+ ['03-05','01-20','A2'],['04-02','02-10','A1 A2 B1 B2 C1'],['05-22','04-07','A1 A2 B1 B2 C1 C2'],
+ ['07-09','05-12','A2 B1 B2 C1'],['09-10','07-14','A2'],['10-15','09-01','A2 B1 B2'],['11-13','09-29','A1 A2 B1 B2 C1 C2']
+]
+const hskDates=[
+ ['01-09','12-13','12-30'],['03-14','02-15','03-04'],['04-10','03-14','03-31'],['05-16','04-19','05-06'],['06-26','05-30','06-16'],
+ ['07-18','06-21','07-08'],['08-21','07-25','08-11'],['09-12','08-16','09-02'],['10-16','09-19','10-06'],['11-07','10-11','10-28'],['12-11','11-14','12-01']
+]
+function languageDates(id,grade,i){
+ const common={jlpt:[7,12],topik:[4,10],delf:[3,6,11],dalf:[3,6,11],testdaf:[3,7,11],cils:[6,12],caple:[5,7,11]}
+ const rows=id==='dele'?deleDates.filter(r=>r[2].split(' ').includes(grade)):id==='hsk'?i<6?hskDates:[['05-23','05-09'],['11-20','11-06']]:[]
+ const sessions=rows.map(([day,end,ibt])=>({
+   date:'2027-'+day,deadline:(end>day?'2026-':'2027-')+end,
+   online:id==='hsk'&&ibt?(ibt>day?'2026-':'2027-')+ibt:''
+ }))
+ const months=rows.length?rows.map(r=>Number(r[0].slice(0,2))):common[id]||[]
+ const note=({topik:i<2?'TOPIK I 初级卷，按成绩评定 1–2 级。':'TOPIK II 中高级卷，按成绩评定 3–6 级。',hsk:i<6?'纸笔和考点机考报名截止时间不同。':'七至九级合卷，按成绩定级。',dele:'普通版笔试，口试与考点开放情况另核。',testdaf:'各单项分别评定等级，所选为目标或成绩。',putonghua:'按测试成绩定级，各站单独开放名额。','tef-canada':'按单项成绩记录，考点预约。','tcf-canada':'按单项成绩记录，考点预约。',jlpt:'中国大陆按级别分批开放，注册后还需抢位并缴费。'})[id]||'核对当地考点是否开设本级别。'
+ return {months,sessions,note,registrationNote:sessions.length?'2027 年公开场次，缴费以考点要求为准。':months.length?'月份为常规参考，按当期公告确认报名与缴费。':'按考点预约，确定后填写考试与缴费日期。'}
+}
+for(const original of [...CERT_TEMPLATES]){
+ if(original.domainId!=='language'||original.languageGroup==='other')continue
+ const grades=original.id==='putonghua'?['三级乙等','三级甲等','二级乙等','二级甲等','一级乙等','一级甲等']:original.levels
+ if(!grades?.length)continue
+ const base=original.id
+ languageRoots[base]=original
+ const ids=grades.map((_,i)=>base+'-grade-'+(i+1))
+ const items=grades.map((grade,i)=>{
+   const exam=languageDates(base,grade,i)
+   const stage=i+1+(base==='dalf'?4:0)
+   const shortName=base==='testdaf'?'德福 '+grade:base==='caple'?grade.split('（')[0]:original.shortName.replace(' CA','加')+' '+grade
+   const target=['topik','testdaf','putonghua','tef-canada','tcf-canada'].includes(base)||base==='hsk'&&i>=6
+   const subjects=base==='hsk'&&i>=6?['听力','阅读','写作','翻译','口语']:['topik','hsk'].includes(base)&&i>=2?['听力','阅读','写作']:original.subjects
+   return {...original,subjects,resultBased:target,id:ids[i],languageBase:base,grade,levels:undefined,stage,languageOrder:(['jlpt','dele','delf','dalf','goethe','testdaf','caple','torth','cils','hsk','putonghua','topik','tef-canada','tcf-canada'].indexOf(base)+1)*10+stage,shortName,
+    name:original.name+' · '+grade,examName:(original.examName||original.name)+' · '+(target?'目标 ':'')+grade,
+    aliases:[...new Set([shortName,original.shortName,grade,original.name,original.shortName+' '+grade])],exam,when:exam.months.length?exam.months.join('、')+' 月'+(exam.sessions.length?'（2027）':'参考'):'按考点预约',
+    next:[...new Set([ids[i+1],...original.next.filter(x=>x!=='dalf'||i===grades.length-1)].filter(Boolean))],
+    tips:exam.note,requires:{manual:true,note:exam.note+' '+exam.registrationNote}}
+ })
+ CERT_TEMPLATES.splice(CERT_TEMPLATES.indexOf(original),1,...items)
+}
+for(const t of CERT_TEMPLATES)for(const k of ['next','outcomes'])if(t[k])t[k]=t[k].map(id=>languageRoots[id]?id+'-grade-1':id)
+export function gradedTemplate(base,level){
+ if(!languageRoots[base]||!level)return null
+ const fields=String(level).split(/[ ·，,（()）]+/).map(x=>x.toUpperCase())
+ return CERT_TEMPLATES.find(t=>t.languageBase===base&&(fields.includes(t.grade.toUpperCase())||base==='caple'&&fields.includes(t.grade.slice(-3,-1))))||null
+}
+// 翻译属于语言类。兼容无语种或方向的旧记录，避免猜测其报考项目。
+const byId=id=>CERT_TEMPLATES.find(t=>t.id===id)
+for(const id of ['catti2','catti3','sports-instructor']){
+ const [item]=CERT_TEMPLATES.splice(CERT_TEMPLATES.indexOf(byId(id)),1)
+ if(id.startsWith('catti')){
+   item.exam.note='历史记录，语种或方向未确定。'
+   item.next=[]
+   languageRoots[id]=item
+ }
+}
+for(const t of CERT_TEMPLATES){
+ t.next=(t.next||[]).flatMap(id=>id==='sports-instructor'?[]:id==='catti3'?['catti-en-w3','catti-en-i3']:[id])
+}
+const translationLanguages={en:'英语',ja:'日语',fr:'法语',de:'德语',ru:'俄语',es:'西班牙语',ar:'阿拉伯语',ko:'朝鲜语（韩国语）',pt:'葡萄牙语'}
+const translator=(branch,id,name,shortName,issuer,stage,months,subjects,note,extra={})=>{
+ expandCatalog('language','translation',id,name,shortName,issuer,stage,months,subjects,note,{
+   languageGroup:'translation',branch,when:months.length?months.join('、')+' 月参考':'按机构安排',
+   passRule:null,...extra})
+}
+for(const [code,lang] of Object.entries(translationLanguages)){
+ const stem='catti-'+code+'-'
+ const org='人力资源和社会保障部、中国外文局'
+ for(const [key,mode] of [['w','笔译'],['i','口译']]){
+  for(const n of [3,2,1]){
+   for(const si of n===2&&key==='i'&&code==='en'?[false,true]:[false]){
+    const level=['','一级','二级','三级'][n]
+    const variant=si?'同声传译':key==='i'&&n===2?'交替传译':''
+    const label=lang+level+mode+(variant?'（'+variant+'）':'')
+    const title=label+(n===1?'考试':'资格')+'（CATTI）'
+    const id=stem+(si?'si2':key+n)
+    const subjects=[...(n===1?[]:[level+mode+'综合能力']),level+mode+'实务'+(variant?'（'+variant+'）':'')]
+    const note=n===1?'须持同语种、同类别二级翻译证书或按规定评聘翻译专业职务。考试合格后还需评审。':
+      '具备相应外语水平，遵守法律和职业道德，可直接报考。'+(n===2?'在读翻译硕士专业学位研究生可按规定申请免综合能力。':'')+(si?'已取得英语二级交传合格证书也可申请免综合能力。':'')
+    const next=n===1?[stem+key+'-title']:[stem+key+(n-1)]
+    if(code==='en'&&key==='i'&&!si&&n===2)next.push(stem+'si2')
+    translator(lang,id,title,lang.slice(0,2)+level+(si?'同传':variant?'交传':mode),org,4-n,[6],subjects,note,{
+     catti:{code,mode,n,si},examOnly:n===1,kind:n===1?'考试':'职业资格',next,
+     aliases:['CATTI '+label,lang+level[0]+mode[0],variant==='同声传译'?'同传':variant?'交传':label,code==='ko'?'韩语'+level+mode:code.toUpperCase()+' '+level+mode],
+     exam:{months:[6],note:'2026 年'+(key==='i'?'6 月 27 日口译':'6 月 28 日笔译')+'，后续年度以公告为准。',registrationNote:'4 月关注各地报名及缴费通知。',windows:{2026:key==='i'?[6,27,27]:[6,28,28]}},
+     requires:{catti:true,note},passRule:n===1?null:'all'
+    })
+   }
+  }
+  translator(lang,stem+key+'-title',lang+'一级翻译职称（'+mode+'）',lang.slice(0,2)+'一级'+mode+'职称','职称评审机构',4,[],[],'审核通过后按职称证书登记。考试合格通知书单独记在考试追踪。',{documentOnly:true,when:'按评审通知'})
+ }
+}
+for(const [code,n,lang] of [['en',2,'英语'],['en',1,'英语'],['ja',2,'日语'],['ja',1,'日语']]){
+ const oral=code==='ja'&&n===1,level=n===2?'中级':'高级'
+ translator(lang,'sh-interpret-'+code+n,'上海外语口译证书 · '+lang+level+'口译','沪'+lang+level+'口译','上海外语口译证书考试委员会',3-n,oral?[5,11]:[3,9],oral?['口试（视译、听译）']:['第一阶段综合笔试','第二阶段口试（口语、口译）'],
+ oral?'日语高级为口试，参考 5 月、11 月，按当期公告报名。':'笔试参考 3 月和 9 月，口试参考 5 月和 11 月。需另行报名口试，核实笔试合格有效期。',{next:n===2?['sh-interpret-'+code+'1']:[],passRule:'all'})
+}
+for(const [id,name,short] of [['ct','认证笔译员','笔译'],['cpi','临时认证口译员','初阶口译'],['ci','认证口译员','口译'],['cci','认证会议口译员（含同传）','会议口译'],['cshi','认证医疗专业口译员','医疗口译'],['csli','认证法律专业口译员','法律口译']]){
+ const note='按澳大利亚 NAATI 公布的语种、方向与准入路径申请。每三年按工作实践及专业发展要求办理再认证。'
+ translator('国际认证 · 按语言对','naati-'+id,'澳大利亚 '+name+'（NAATI '+id.toUpperCase()+'）',short+'认证','NAATI',id==='cpi'||id==='ct'?1:id==='ci'?2:3,[],[name+'认证考试'],note,{
+  aliases:['NAATI',id.toUpperCase(),name],validity:{type:'renewable',years:3,renewText:note},renewal:{required:true,cycleYears:3,note},
+  next:id==='cpi'?['naati-ci']:id==='ci'?['naati-cci','naati-cshi','naati-csli']:[]})
+}
+translator('国际认证 · 按语言对','ata-translator','美国翻译协会认证笔译员（ATA）','ATA笔译','American Translators Association',1,[],['笔译考试（指定语言方向）'],'核对可考语言对及方向，按协会要求每三年累计 20 个继续教育积分。',{ceUnit:'积分',continuingEducation:{required:true,cycleYears:3,hoursPerCycle:20,unit:'积分',note:'按 ATA 认可的 CEP 积分记录。'}})
+export function resolveOldTranslation(id,description){
+ if(!['catti2','catti3'].includes(id))return null
+ const codes=Object.entries(translationLanguages).filter(([code,name])=>code==='ko'?/朝鲜语|韩语|韩国语/.test(description):description.includes(name))
+ if(codes.length!==1)return null
+ const oral=/口译|交传|同传|同声传译|交替传译/.test(description),written=description.includes('笔译')
+ if(oral===written)return null
+ const code=codes[0][0]
+ const type=/同传|同声传译/.test(description)?'si':written?'w':'i'
+ if(oral&&id==='catti2'&&code==='en'&&!/交传|同传|同声传译|交替传译/.test(description))return null
+ return byId('catti-'+code+'-'+type+id.slice(-1))
+}
+
+// 细分原有目录，保持持证记录的稳定 ID。
+function category(domain,id,name,items=''){
+ DOMAIN_GROUPS[domain].push({id,name})
+ for(const key of items.split(' ').filter(Boolean))byId(key).group=id
+}
+category('finance','audit','审计职称','audit-jr audit-mid audit-high')
+category('agri','tea','茶叶加工、评审与茶艺','tea-review tea-art tea-process')
+category('construction','water','水利水电','water-civil water-safe')
+category('construction','geography','测绘、规划与环评')
+category('quality','metrology','计量与检测')
+category('law','ip','知识产权')
+category('law','recruit','人才与企业招聘','talent central-job')
+category('workplace','press','出版与新闻')
+category('safety','equipment','特种设备作业','forklift-n1')
+category('identity','party','党员与民主党派')
+category('driving','air','航空器驾驶与教员','air-student air-sport air-ppl air-cpl air-mpl air-atpl air-ir air-fi')
+category('driving','ship','船舶与游艇','license-yacht license-ship ship-nonwatch')
+DOMAIN_GROUPS.law.find(x=>x.id==='public').name='公务员招录与遴选'
+DOMAIN_GROUPS.education=DOMAIN_GROUPS.education.filter(g=>g.id!=='pe')
+Object.assign(byId('social-sports-instructor'),{documentOnly:true,subjects:[],passRule:null,next:[],requires:{manual:true,note:'按志愿服务、培训和等级审批要求核实，区别于职业资格。'}})
+for(const [key,title,short] of [
+ ['A','特种设备安全管理','安全管理'],['G1','工业锅炉司炉','工业司炉'],['G2','电站锅炉司炉','电站司炉'],['G3','锅炉水处理','水处理'],
+ ['R1','快开门式压力容器操作','压力容器'],['R2','移动式压力容器充装','容器充装'],['R3','氧舱维护保养','氧舱维护'],['P','气瓶充装','气瓶充装'],['T','电梯修理','电梯修理'],
+ ['Q1','起重机指挥','起重指挥'],['Q2','起重机司机','起重司机'],['S1','客运索道修理','索道修理'],['S2','客运索道司机','索道司机'],
+ ['Y1','大型游乐设施修理','游乐修理'],['Y2','大型游乐设施操作','游乐操作'],['N2','观光车和观光列车司机','观光司机'],['F','安全阀校验','安全阀']
+]){
+ const tip='按证面作业项目、限制范围和复审日期登记，通常每四年复审。'
+ expandCatalog('safety','equipment','equipment-'+key.toLowerCase(),'特种设备安全管理和作业人员证 · '+title+'（'+key+'）',short+key,'市场监督管理部门',1,[],key==='A'?['理论知识']:['理论知识','实际操作技能'],tip,{when:'按当地考点安排',aliases:[key,title],validity:{...byId('forklift-n1').validity},renewal:{...byId('forklift-n1').renewal}})
+}
+for(const [domain,group,id,name,short,issuer,month,reg,papers,stage=1,next=[]] of [
+ ['law','ip','patent-agent','专利代理师资格证书','专利代理师','国家知识产权局',7,4,'专利法律知识 相关法律知识 专利代理实务'],
+ ['construction','geography','surveyor','注册测绘师资格证书','注册测绘师','人社部、自然资源部',9,6,'测绘综合能力 测绘管理与法律法规 测绘案例分析'],
+ ['construction','geography','planner','注册城乡规划师职业资格证书','城乡规划师','人社部、自然资源部',9,6,'城乡规划原理 城乡规划相关知识 城乡规划管理与法规 城乡规划实务'],
+ ['construction','geography','eia','环境影响评价工程师职业资格证书','环评工程师','人社部、生态环境部',6,3,'环境影响评价相关法律法规 环境影响评价技术导则与标准 环境影响评价技术方法 环境影响评价案例分析'],
+ ['construction','supervision','equipment-supervisor','设备监理师职业资格证书','设备监理师','人社部、市场监管总局',9,6,'设备监理基础知识和相关法规 设备工程质量管理与检验 设备工程项目管理 设备监理实务与案例分析'],
+ ['quality','metrology','metric-2','二级注册计量师职业资格证书','二级计量师','人社部、市场监管总局',6,3,'计量法律法规及综合知识（二级） 计量专业实务与案例分析',1,['metric-1']],
+ ['quality','metrology','metric-1','一级注册计量师职业资格证书','一级计量师','人社部、市场监管总局',6,3,'计量法律法规及综合知识（一级） 测量数据处理与计量专业实务 计量专业案例分析',2],
+ ['workplace','press','press-jr','出版专业技术人员职业资格（初级）','初级出版','人社部、国家新闻出版署',9,6,'出版专业基础知识（初级） 出版专业理论与实务（初级）',1,['press-mid']],
+ ['workplace','press','press-mid','出版专业技术人员职业资格（中级）','中级出版','人社部、国家新闻出版署',9,6,'出版专业基础知识（中级） 出版专业理论与实务（中级）',2],
+ ['workplace','press','journalist','新闻记者职业资格证书','记者资格','人社部、国家新闻出版署',10,7,'新闻基础知识 新闻采编实务']
+]){
+ const note=(id==='journalist'?'职业资格与新闻记者证分开。':id==='patent-agent'?'核对理工科专业、学历及报名限制。':'核对学历、专业、工作年限与免试条件。')+'以当年公告为准。'
+ const period={surveyor:[5,6],planner:[12,13],eia:[13,14],'equipment-supervisor':[5,6],'metric-2':[13,14],'metric-1':[13,14],'press-jr':[19,19],'press-mid':[19,19],journalist:[24,24]}[id]
+ expandCatalog(domain,group,id,name,short,issuer,stage,[month],papers.split(' '),note,{next,remindMonth:reg,kind:'职业资格',
+   exam:{months:[month],windows:period?{2026:[month,...period]}:{},note,registrationNote:reg+' 月关注报名与缴费，按当年当地公告核对。'}})
+}
+for(const [stage,names] of [[1,'程序员 网络管理员 信息处理技术员'],[2,'软件设计师 信息安全工程师 信息系统管理工程师 多媒体应用设计师 系统集成项目管理工程师'],[3,'系统分析师 网络规划设计师 系统规划与管理师']]){
+ for(const [i,name] of names.split(' ').entries()){
+ const note='按当期软考开考专业与批次报名，不要求逐级报考。'
+ expandCatalog('it','rk','rk-special-'+stage+'-'+i,'计算机技术与软件专业技术资格 · '+name,name.replace(/工程师$/,'')||name,'人力资源和社会保障部、工业和信息化部',stage,[11],stage===3?['综合知识','案例分析','论文']:['基础知识','应用技术'],note,{requires:{route:'rk-mid',note},aliases:[name,'软考'+name],when:'下半年 11 月参考，另查上半年安排'})
+ }
+}
 for(const d of DOMAINS)d.certificateCount=CERT_TEMPLATES.filter(t=>t.domainId===d.id).length
 export const DOMAIN_MAP = Object.fromEntries(DOMAINS.map(d => [d.id, d]));
 export const TEMPLATE_MAP = Object.fromEntries(CERT_TEMPLATES.map(t => [t.id, t]));
+for(const [key,value] of Object.entries(languageRoots))Object.defineProperty(TEMPLATE_MAP,key,{value,enumerable:false})
+// 目录保存主领域，交叉领域只索引同一个条目。个人设置可以覆盖默认关联。
+// 每条关联同时指定目标领域下的业务分组。已有分组沿用原名。
+const foodStandards='organic-cn organic-in organic-check green-cn green-in green-check green-supervise'
+for(const [domain,id,ids,name,en] of [
+ ['safety','eval','fire1 fire1-reg safe-mid safe-mid-reg water-safe'],
+ ['safety','iso-45001','iso-45001-org iso-45001-internal iso-45001-external iso-45001-exam','职业健康安全管理体系','Occupational Health and Safety'],
+ ['construction','supervision','fire-operator safety-eval'],
+ ['construction','post','equipment-q1 equipment-q2 equipment-t'],
+ ['quality','metrology','food-inspector'],
+ ['quality','food-cert',foodStandards+' food-haccp','食品与农产品认证','Food & Agricultural Certification'],
+ ['quality','equipment','equipment-supervisor','设备监理','Equipment Supervision'],
+ ['food','family-food-haccp','iso-22000-org iso-22000-internal iso-22000-exam food-safety-auditor'],
+ ['food','tea','tea-review tea-process','茶叶加工与评审','Tea Processing & Evaluation'],
+ ['agri','family-plant-care','farm-uav'],
+ ['agri','machinery','license-tractor','农机驾驶','Agricultural Machinery'],
+ ['agri','agri-cert',foodStandards,'农产品认证与检查','Agricultural Certification & Inspection'],
+ ['drone','skill','surveyor'],
+ ['medical','health','registered-dietitian-tech registered-dietitian'],
+ ['medical','lab','cnas-med','医学实验室认可','Medical Laboratory Accreditation'],
+ ['medical','devices','equipment-r3','医疗设备','Medical Equipment'],
+ ['medical','interpreting','naati-cshi','医疗口译','Medical Interpreting'],
+ ['law','interpreting','naati-csli','法律口译','Legal Interpreting'],
+ ['law','labour','labour-coordinator','劳动关系','Labour Relations'],
+ ['workplace','people','econ-junior econ-intermediate econ-high'],
+ ['workplace','office','ncre-1 ncre-2'],
+ ['it','office','office-ms office-wps mos-word mos-excel mos-ppt','办公软件','Office Software'],
+ ['education','speech','putonghua-grade-1 putonghua-grade-2 putonghua-grade-3 putonghua-grade-4 putonghua-grade-5 putonghua-grade-6','普通话水平','Mandarin Proficiency'],
+ ['education','sports','social-sports-instructor','体育指导','Sports Instruction'],
+ ['sports','nutrition','registered-dietitian','运动营养','Sports Nutrition'],
+ ['driving','site-vehicles','forklift-n1 equipment-n2','场内车辆','Industrial Vehicles'],
+ ['language','teaching','tcsol','中文教学','Chinese Language Teaching']
+]){
+ for(const key of ids.split(' ')){
+   const t=TEMPLATE_MAP[key]
+   if(!t||t.domainId===domain)continue
+   ;(t.crossDomains??=[]).push(domain)
+   ;(t.relatedGroups??={})[domain]={id,name,en}
+ }
+}
+export function domainsOf(record){
+ if(!record)return []
+ const t=TEMPLATE_MAP[record.templateId]||record
+ const primary=record.domainId||t.domainId||'other'
+ const extra=Array.isArray(record.crossDomains)?record.crossDomains:t.crossDomains||[]
+ return [...new Set([primary,...extra.filter(d=>Object.hasOwn(DOMAIN_MAP,d))])]
+}
+export function catalogFor(domain){
+ return CERT_TEMPLATES.filter(t=>t.domainId===domain||t.crossDomains?.includes(domain))
+}
 export const templatesByDomain = (domainId) => CERT_TEMPLATES.filter(t => t.domainId === domainId);
 export const templatesByLanguageGroup = (groupId) => CERT_TEMPLATES
   .filter(t => t.domainId === 'language' && (t.languageGroup || 'other') === groupId);
@@ -3674,3 +3926,46 @@ export const domainCreator='<div class="ct-actions"><input class="input" maxleng
 
 export function domainInput(root){return root.querySelector('[data-field-name]')}
 export function domainAddButton(root){return root.querySelector('[data-add-field]')}
+
+// 两个入口共用稳定 ID。一个考试可以对应多种凭证，升学和评审须另行登记。
+import {applyExamDates} from './examDates.js'
+import {installForecasts} from './forecast.js'
+applyExamDates(TEMPLATE_MAP)
+installForecasts(TEMPLATE_MAP)
+export const DOCUMENT_TEMPLATES=CERT_TEMPLATES.filter(t=>!t.examOnly)
+export const EXAM_TEMPLATES=CERT_TEMPLATES.filter(t=>!t.documentOnly)
+export const documentsIn=domain=>catalogFor(domain).filter(t=>!t.examOnly)
+const examIndex=new Map()
+export function documentsForExam(t){
+ if(!t||t.documentOnly)return []
+ const ids=t.examOnly?(t.catti?.n===1?t.next:t.outcomes):[t.id]
+ return (ids||[]).map(id=>TEMPLATE_MAP[id]).filter(d=>d&&!d.examOnly)
+}
+export function examsForDocument(t){return examIndex.get(t?.id)||[]}
+for(const t of EXAM_TEMPLATES){
+ const original=t.name
+ if(!t.examOnly){
+   if(t.majorTest||['tem4','tem8'].includes(t.id))t.name=original.replace('考试','合格证书')
+   else if(t.id==='uav-youth')t.name=original.replace('考试','证书')
+   else if(t.id.startsWith('office-'))t.name=original.replace('考试','合格证书')
+   else if(t.id.startsWith('rk-'))t.name=original.replace('（水平）考试','（水平）证书').replace('技术资格 ·','技术资格证书 ·').replace(/^软考(中级|高级)/,'计算机技术与软件专业技术资格证书（$1）')
+   else if(t.languageBase==='torth')t.name=original.replace('考试','证书')
+   else if(['tcf-canada','tef-canada'].includes(t.languageBase)||t.id==='ielts-selt'||t.id.startsWith('lang-'))
+     t.name=original.replace('证书考试','证书').replace(/考试|测试|面试/,'成绩证明')
+   if(t.name!==original){
+     t.aliases=[...new Set([...(t.aliases||[]),original])]
+     t.previousDocumentName=original
+   }
+   if(!t.examName||t.examName===t.name){
+     const base=original.replace(/成绩报告单|成绩报告|成绩合格证|成绩证明|合格证书|等级证书|证书|文凭/g,'')
+     t.examName=/考试|测试|面试|考核/.test(base)?base:base+'考试'
+   }
+   if(t.languageBase==='putonghua')t.examName=t.examName.replace('等级证书','')
+   if(t.id==='statistics-3')t.examName=original.replace('合格证明','')
+   if(t.catti)t.examName=original.replace('资格（CATTI）','考试（CATTI）')
+ }
+ for(const d of documentsForExam(t)){
+   if(!examIndex.has(d.id))examIndex.set(d.id,[])
+   examIndex.get(d.id).push(t)
+ }
+}

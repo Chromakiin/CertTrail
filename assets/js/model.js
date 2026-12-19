@@ -12,7 +12,7 @@ import {
   addYears, addMonths, daysFromToday, diffDays, parseDate, toISODate,
   today, uid, sum, clamp,
 } from './utils.js';
-import { TEMPLATE_MAP, DOMAIN_MAP } from './seed.js';
+import { domainsOf, TEMPLATE_MAP, DOMAIN_MAP } from './seed.js';
 import { emptyProfileExtra } from './profile.js';
 
 export const APP_VERSION = 2;
@@ -63,6 +63,7 @@ export function makeCertificate(template, input = {}) {
     id: uid('cert'),rulesChecked:4,
     templateId: tpl.id || null,
     domainId: input.domainId || tpl.domainId || 'other',
+    ...(Array.isArray(input.crossDomains)?{crossDomains:[...new Set(input.crossDomains)]}:{}),
     name: input.name || tpl.name || '未命名证件',
     shortName: input.shortName || tpl.shortName || '',
     issuer: input.issuer || tpl.issuer || '',
@@ -300,19 +301,34 @@ export function renewalInfo(cert, tpl) {
  * 根据模板里的常规考试月份，推算下一次考试窗口。
  * 日期只是"预计"（默认取当月 15 日），用于倒计时排序，不冒充官方日期。
  */
-export function nextExamWindow(tpl, from = today()) {
-  const months = (tpl?.exam?.months || []).slice().sort((a, b) => a - b);
+import {forecastFor,regionalMonths} from './forecast.js'
+export function nextExamWindow(tpl, from = today(),province='') {
+  if(tpl?.exam?.sessions?.length){
+    const item=tpl.exam.sessions.find(x=>x.date>=toISODate(from))
+    if(!item)return null
+    const date=parseDate(item.date)
+    return {date,year:date.getFullYear(),month:date.getMonth()+1,exact:true}
+  }
+  const months = (regionalMonths(tpl?.id,province)||tpl?.exam?.months || []).slice().sort((a, b) => a - b);
   if (!months.length) return null;
   for (let k = 0; k < 24; k++) {
     const probe = new Date(from.getFullYear(), from.getMonth() + k, 15);
+    const round=tpl.exam.rounds?.[toISODate(probe).slice(0,7)]
+    if(round){
+      if((round.end||round.date)<toISODate(from))continue
+      const date=parseDate(round.date)
+      return {date,year:date.getFullYear(),month:date.getMonth()+1,exact:!round.end,round}
+    }
     const published=tpl?.exam?.windows?.[probe.getFullYear()]
+    const prediction=!published&&forecastFor(tpl,probe.getFullYear(),probe.getMonth()+1,province)
+    if(prediction?.date)probe.setDate(Number(prediction.date.slice(-2)))
     if(published&&probe.getMonth()+1===published[0]){
       probe.setDate(published[1])
       if(diffDays(from,probe)<0&&from.getMonth()===probe.getMonth()&&from.getDate()<=published[2])probe.setDate(from.getDate())
     }
     if (months.includes(probe.getMonth() + 1) && diffDays(from, probe) >= 0) {
       if (k === 0 && probe.getDate() < from.getDate()) continue;
-      return { date: probe, year: probe.getFullYear(), month: probe.getMonth() + 1 };
+      return { date: probe, year: probe.getFullYear(), month: probe.getMonth() + 1, exact: !!prediction?.exact||!!published&&published[0]===probe.getMonth()+1&&published[1]===published[2] };
     }
   }
   return null;
@@ -366,7 +382,7 @@ export const EXAM_STATUS_META = {
 
 export function makeExam(template, input = {}) {
   const tpl = template || {};
-  const win = ['completed','passed','failed','cancelled'].includes(input.status)?null:nextExamWindow(tpl);
+  const win = ['completed','passed','failed','cancelled'].includes(input.status)?null:nextExamWindow(tpl,today(),input.province);
   return {
     id: uid('exam'),languageLevel:input.languageLevel||'',gaokaoMode:input.gaokaoMode||'',gradProgram:input.gradProgram||'',studyMode:input.studyMode||'',subjects:input.subjects||[],province:input.province||'',rank:input.rank||'',scoreSource:input.scoreSource||'',attachments:input.attachments||[],score:input.score||'',
     templateId: tpl.id || null,
@@ -376,10 +392,11 @@ export function makeExam(template, input = {}) {
     issuer: tpl.issuer || '',
     status: input.status || 'preparing',
     targetDate: input.targetDate || (win ? toISODate(win.date) : ''),
-    dateEstimated: input.dateEstimated ?? (input.targetDate ? false : Boolean(win)),
+    dateEstimated: input.dateEstimated ?? (input.targetDate ? false : Boolean(win&&!win.exact)),
     registered: input.registered ?? input.status === 'registered',
+    targetAuto:input.targetAuto,registerAuto:input.registerAuto,paymentAuto:input.paymentAuto,
     registerDate:input.registerDate||'',paymentDate:input.paymentDate||'',paid:!!input.paid,
-    registerEstimated:input.registerEstimated,paymentEstimated:input.paymentEstimated,
+    hskMode:input.hskMode||'',registerEstimated:input.registerEstimated,paymentEstimated:input.paymentEstimated,
     notes: input.notes || '',
     linkedCertId: input.linkedCertId || null,
     createdAt: new Date().toISOString(),
@@ -479,8 +496,7 @@ export function summarize(state, now = today()) {
 
   // 领域分布
   const byDomain = new Map();
-  for (const c of certs) {
-    const key = c.domainId || 'other';
+  for (const c of certs) for(const key of domainsOf(c)){
     if (!byDomain.has(key)) byDomain.set(key, { domainId: key, count: 0, states: {} });
     const rec = byDomain.get(key);
     rec.count++;

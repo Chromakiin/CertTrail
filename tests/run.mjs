@@ -770,8 +770,8 @@ test('领域 id 唯一且都有名称与颜色', () => {
   }
 });
 
-test('证种数量符合预期（722 个）', () => {
-  eq(CERT_TEMPLATES.length, 722);
+test('证种数量符合预期（918 个）', () => {
+  eq(CERT_TEMPLATES.length, 918);
 });
 
 test('证种 id 唯一', () => {

@@ -1,4 +1,4 @@
-import {TEMPLATE_MAP as templates,DOMAIN_MAP,CERT_TEMPLATES} from './seed.js'
+import {domainsOf,TEMPLATE_MAP as templates,DOMAIN_MAP,CERT_TEMPLATES} from './seed.js'
 import {h,modal} from './ui.js'
 import {domainMeta} from './model.js'
 import {domainIcon} from './icons.js'
@@ -9,6 +9,7 @@ for(const t of CERT_TEMPLATES){
  if(t.examOnly||t.domainId==='identity')continue
  for(const id of t.next||[]){
    const dest=templates[id]
+   if(dest?.catti?.n===1&&dest.next?.[0])routes.push([t.id,dest.next[0]])
    if(dest&&!dest.examOnly&&t.domainId===dest.domainId&&t.stage<dest.stage)routes.push([t.id,id])
  }
 }
@@ -17,7 +18,7 @@ for(const line of ['high-school associate-degree bachelor-degree master-degree d
  ids.slice(1).forEach((x,i)=>routes.push([ids[i],x]))
 }
 const byRank=(a,b)=>a.rank-b.rank||a.order-b.order
-export function layoutDomain(certs,exams=[],suggest=true){
+export function layoutDomain(certs,exams=[],suggest=true,domain=certs[0]?.domainId){
  const nodes=[],byId=new Map(),byType=new Map(),edges=[]
  function create(c,id){
    const t=templates[id]
@@ -33,7 +34,7 @@ export function layoutDomain(certs,exams=[],suggest=true){
    const held=new Set(byType.keys())
    for(const [a,b] of routes){
      if(!held.has(a)&&!held.has(b))continue
-     for(const key of [a,b])if(!byType.has(key)&&templates[key]?.domainId===certs[0]?.domainId)create(null,key)
+     for(const key of [a,b])if(!byType.has(key)&&domainsOf(templates[key]).includes(domain))create(null,key)
    }
  }
  function connect(a,b){
@@ -76,31 +77,30 @@ export function layoutDomain(certs,exams=[],suggest=true){
 }
 export function groupTrees(list,state){
  const groups=new Map()
- for(const c of list){
-   const id=c.domainId||'other'
+ for(const c of list)for(const id of domainsOf(c)){
    if(!groups.has(id))groups.set(id,[])
    groups.get(id).push(c)
  }
  for(const id of state.profile.domains||[])if(DOMAIN_MAP[id]&&!groups.has(id))groups.set(id,[])
- return [...groups].map(([id,certs])=>({id,certs,name:domainMeta(id).name,...layoutDomain(certs,state.exams)}))
+ return [...groups].map(([id,certs])=>({id,certs,name:domainMeta(id).name,...layoutDomain(certs,state.exams,true,id)}))
 }
 const seed='<svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 27V15Q16 7 26 6Q26 16 16 16M16 21Q6 21 5 11Q15 11 16 21M6 28Q16 24 26 28" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'
 export function treeScreen(list,state,sort){
  const groups=groupTrees(list,state)
  return `<section class="grove">
  <div class="grove-tools">
- <div class="segmented" role="group" aria-label="显示方式"><button data-layout="tree" aria-pressed="true">树状图</button><button data-layout="list">条目</button><button data-layout="grid">方块</button></div>
  <select aria-label="定位领域" data-jump>${groups.map((g,i)=>`<option value="${i}">${h(g.name)}（${g.certs.length}）</option>`).join('')}</select>
+ <div class="segmented" role="group" aria-label="显示方式"><button data-layout="tree" aria-pressed="true">树状图</button><button data-layout="list">条目</button><button data-layout="grid">方块</button></div>
  <div class="segmented grove-sort" role="group" aria-label="排序方式">${[['urgency','紧急度'],['issued','发证日期'],['name','名称']].map(([v,k])=>`<button data-sort="${v}" aria-pressed="${v===sort}">${k}</button>`).join('')}</div>
  <button class="btn btn--primary btn--sm" data-act="new-cert">＋ 新增证件</button></div>
  <div class="grove-sky">
  <div class="grove-hud"><div><strong>证件成长树</strong><small>${groups.length} 个领域　${list.length} 张证件</small></div>
  <div class="grove-zoom"><button data-zoom="-1" aria-label="缩小">−</button><button data-zoom="0" title="恢复自适应">适应</button><button data-zoom="1" aria-label="放大">＋</button></div></div>
  <div class="grove-window" tabindex="0" aria-label="左右滑动查看各领域的证件树"><div class="grove-track"></div></div>
- <div class="grove-bottom"><span>✦ 已取得　✧ 未取得</span><span>左右滑动<span class="pinch-tip">　双指缩放</span></span></div>
+ <div class="grove-bottom"><span>✦ 已取得　✧ 未取得　◇ 跨领域</span><span>左右滑动<span class="pinch-tip">　双指缩放</span></span></div>
  </div></section>`
 }
-export function bindGrove(root,list,state,open){
+export function bindGrove(root,list,state,open,query={}){
  const viewport=root.querySelector('.grove-window')
  if(!viewport)return
  const groups=groupTrees(list,state),track=viewport.firstElementChild,jump=root.querySelector('[data-jump]')
@@ -109,7 +109,7 @@ export function bindGrove(root,list,state,open){
  function random(){rng=rng*16807%2147483647;return rng/2147483647}
  const stars=Array.from({length:210},(_,i)=>`<circle cx="${random()*1200}" cy="${random()*600}" r="${i%17===0?1.65:random()+.32}" fill="${i%4?'#c7e5ff':'#ffdfb2'}" opacity="${.23+random()*.56}"/>`).join('')
  viewport.insertAdjacentHTML('beforebegin',`<svg class="night-scenery" viewBox="0 0 1200 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${stars}<path d="M-20 205L90 165 164 182 231 95 341 64M820 85L899 117 985 53 1074 95 1130 46" stroke="#b1ddf5" opacity=".14" fill="none"/><g fill="#c4edff">${[[90,165],[164,182],[231,95],[341,64],[820,85],[899,117],[985,53],[1074,95],[1130,46]].map(([x,y])=>`<circle cx="${x}" cy="${y}" r="2"/>`).join('')}</g></svg>`)
- let zoom=1,centres=[],current=0
+ let zoom=1,centres=[],current=Math.max(0,groups.findIndex(g=>g.id===query.domain))
  const max=Math.max(2,...groups.flatMap(g=>g.nodes.map(n=>n.rank)))
  function centre(i){
    current=i
@@ -159,8 +159,9 @@ export function bindGrove(root,list,state,open){
        const label=c?.name||t?.name||'自定义证件',short=t?.shortName||label
        const level=c?.level||''
        const compact=height<44||widthNode<109
-       const title=[label,level,c?.issuedOn,!c?'未登记，点击录入':''].filter(Boolean).join('　')
-       html+=`<button class="grove-point ${height<32?'flat':''} ${c?'held':'bud'}" ${c?'data-cert="'+h(c.id)+'"':'data-grow="'+h(n.id)+'"'} title="${h(title)}" aria-label="L${n.rank} ${h(title)}" style="left:${x}px;top:${y}px;width:${widthNode}px;height:${height}px;--branch:${tone};font-size:${Math.max(11,13*size)}px"><i aria-hidden="true"></i><small>L${n.rank}</small><b>${h(short)}${level&&level.length<6?' '+h(level):''}</b>${!compact&&level.length>=6?'<em>'+h(level)+'</em>':''}</button>`
+       const shared=c&&domainsOf(c).length>1
+       const title=[label,level,c?.issuedOn,shared?domainsOf(c).map(id=>domainMeta(id).name).join(' / '):'',!c?'未登记，点击录入':''].filter(Boolean).join('　')
+       html+=`<button class="grove-point ${height<32?'flat':''} ${c?'held':'bud'}" ${c?'data-cert="'+h(c.id)+'"':'data-grow="'+h(n.id)+'"'} title="${h(title)}" aria-label="L${n.rank} ${h(title)}" style="left:${x}px;top:${y}px;width:${widthNode}px;height:${height}px;--branch:${tone};font-size:${Math.max(11,13*size)}px"><i aria-hidden="true"></i><small>${shared?'◇ ':''}L${n.rank}</small><b>${h(short)}${level&&level.length<6?' '+h(level):''}</b>${!compact&&level.length>=6?'<em>'+h(level)+'</em>':''}</button>`
      }
      left+=w
    }
@@ -181,7 +182,7 @@ export function bindGrove(root,list,state,open){
    const idx=viewport.scrollLeft<=1?0:viewport.scrollLeft+viewport.clientWidth>=viewport.scrollWidth-1?groups.length-1:centres.findIndex((x,i)=>middle<(x+(centres[i+1]??Infinity))/2)
    if(idx>=0){current=idx;jump.value=String(idx)}
  })
- jump.onchange=()=>{current=+jump.value;draw()}
+ jump.onchange=()=>{current=+jump.value;query.domain=groups[current]?.id||'all';draw()}
  viewport.addEventListener('wheel',e=>{
    if(!e.ctrlKey&&Math.abs(e.deltaY)>Math.abs(e.deltaX)){
      e.preventDefault();viewport.scrollLeft+=e.deltaY*(e.deltaMode===1?20:1)

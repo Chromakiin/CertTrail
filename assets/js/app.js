@@ -17,7 +17,7 @@ import {bindScores} from './results.js'
 import { store, selectors } from './store.js';
 import { icon, domainIcon } from './icons.js';
 import { toast, modal, confirmDialog, h, ic } from './ui.js';
-import { DOMAINS, DOMAIN_MAP, CERT_TEMPLATES } from './seed.js';
+import { DOMAINS, DOMAIN_MAP, CERT_TEMPLATES, DOCUMENT_TEMPLATES, EXAM_TEMPLATES } from './seed.js';
 import { summarize, certState, daysLeft, domainMeta } from './model.js';
 import { today } from './utils.js';
 
@@ -61,6 +61,7 @@ function parseHash() {
   const name = segs[0] || 'dashboard';
   const params = {};
   if (segs[1]) params.id = segs[1];
+  if(name==='exams'&&params.id==='catalog')params.area=segs[2]||'';
 
   if(name!=='catalog')app.query.q='';
   if(name==='catalog'&&!new URLSearchParams(queryPart).has('domain')){
@@ -156,7 +157,7 @@ function sidebarHTML(state, summary) {
       <div class="nav__group-label">更多</div>
       ${NAV_GROUP_MORE.map(navItem).join('')}
     </nav>
-    <div class="sidebar__foot">
+    <div class="sidebar__foot"><button hidden class="btn btn--secondary btn--sm" data-update-side></button>
       <div class="storage-note">
         ${ic('lock', { size: 13 })}
         <span>数据仅存于本机浏览器</span>
@@ -208,6 +209,10 @@ function render() {
   const route = app.route;
 
   // 未完成引导 → 全屏向导
+  if(window.ctSkipFirst){
+    window.ctSkipFirst=false
+    if(!state.onboarded){store.completeOnboarding({});return}
+  }
   if (!state.onboarded) {
     app.root.innerHTML = onboardingRoute.render({ state, navigate, store,peoplePicker:personPicker(true) });
     onboardingRoute.mount?.({ root: app.root, state, navigate, store, openCert, render });
@@ -255,6 +260,7 @@ function render() {
   const html = view.render(ctx);
   viewEl.innerHTML = `<div class="view__inner">${html}</div>`;
   viewEl.scrollTop = scrollTop;
+  mountUpdate(store);
 
   // 挂载视图级交互
   if (typeof view.mount === 'function') {
@@ -352,7 +358,7 @@ function bindGlobalEvents() {
     if(!q||composing||!input.isConnected)return
     const panel=document.createElement('div')
     panel.id='global-hits'
-    const groups=[['我的证件',store.state.certificates],['考试追踪',store.state.exams],['证件目录',CERT_TEMPLATES]]
+    const groups=[['我的证件',store.state.certificates],['考试追踪',store.state.exams],['证件目录',DOCUMENT_TEMPLATES],['新增考试计划',EXAM_TEMPLATES]]
     groups.forEach(([title,list],index)=>{
       const hits=list.filter(x=>{
         const t=TEMPLATE_MAP[x.templateId]||x
@@ -363,10 +369,11 @@ function bindGlobalEvents() {
       section.innerHTML=`<summary>${title} · ${hits.length}</summary>`
       for(const item of hits){
         const b=document.createElement('button');b.type='button'
-        b.textContent=item.name+(index===1&&item.targetDate?' · '+item.targetDate:'')
+        b.textContent=(index===3?item.examName||item.name:item.name)+(index===1&&item.targetDate?' · '+item.targetDate:'')
         b.onclick=()=>{
           dismiss();input.value=''
           Object.assign(app.query,{q:'',domain:'all',onlyEligible:'0',showDone:'1'})
+          if(index===3)examsRoute.openExamPlan(store,item.id)
           if(index===0)navigate('/certs/'+item.id)
           if(index===2)navigate('/catalog?q='+encodeURIComponent(item.name))
           if(index===1){
@@ -451,7 +458,10 @@ export function applyTheme() {
 
 /* ── 路由处理 ───────────────────────────────────────── */
 function handleRoute() {
+  const previous=app.route
   app.route = parseHash();
+  if((app.route.name==='exams'&&app.route.params.id==='catalog')||
+    (previous.name==='exams'&&previous.params.id==='catalog'))app.preserveScroll=false;
   if (app.route.name === 'detail' && !app.route.params.id) {
     app.route.name = 'certs';
   }
@@ -477,14 +487,18 @@ function requestConsent(){
  <article>${ic('shield',{size:19})}<div><h2>识别在本地完成</h2><p>可关闭自动识别。识别照片和 PDF 时，证件内容不会上传到识别服务器。请对照原件核实识别结果和到期日期。</p></div></article>
  <article>${ic('lock',{size:19})}<div><h2>请保护你的设备和备份</h2><p>本地资料和普通 JSON 备份<strong>未做应用层加密</strong>。能使用当前系统账户的人可能查看资料。请设置锁屏，妥善保管含附件的备份。</p></div></article>
  </div>
- <p class="welcome-foot">仅主动检查更新时联系 GitHub，不上传档案。安卓安装新版需系统确认。</p><label class="welcome-agree"><input type="checkbox" id="agree-local">我已阅读上述说明，同意在本机保存和处理我录入的资料。</label>
+ <p class="welcome-foot">客户端启动及进入设置时自动向 GitHub 查询版本，不上传档案。安卓安装新版需系统确认。</p><label class="welcome-agree"><input type="checkbox" id="agree-local">我已阅读上述说明，同意在本机保存和处理我录入的资料。</label>
  <div class="welcome-actions"><button type="button" class="btn btn--ghost" id="decline">不同意并退出</button>
  <button type="button" class="btn btn--primary" id="continue" disabled>同意并进入 ${ic('arrowRight',{size:15})}</button></div>
- <button class="btn btn--secondary" id="restore-first" disabled>同意并直接导入备份</button><p class="welcome-foot">仅在本机记住本次选择。清空全部档案后将重新确认。</p></section></main>`;
+ <button class="btn btn--secondary" id="skip-first" disabled>全部跳过</button><button class="btn btn--secondary" id="restore-first" disabled>同意并直接导入备份</button><p class="welcome-foot">仅在本机记住本次选择。清空全部档案后将重新确认。</p></section></main>`;
  return new Promise(resolve=>{
    const check=root.querySelector('#agree-local'),go=root.querySelector('#continue');
    const restore=root.querySelector('#restore-first')
-   check.onchange=()=>{restore.disabled=go.disabled=!check.checked};
+   const skip=root.querySelector('#skip-first')
+   skip.onclick=async()=>{
+     if(check.checked&&await confirmDialog({title:'全部跳过？',message:'直接进入仪表盘，稍后可在个人档案中补填。',confirmText:'确认跳过'})){window.ctSkipFirst=true;go.click()}
+   }
+   check.onchange=()=>{skip.disabled=restore.disabled=go.disabled=!check.checked};
    restore.onclick=async()=>{
      const file=await pickFile(window.CertTrailAndroid?'':'application/json,.json,.txt')
      if(file&&check.checked){window.ctImportFirst=file;go.click()}
@@ -554,7 +568,7 @@ document.addEventListener('DOMContentLoaded', boot);
 
 export { store, app, render, navigate as go };
 export { DOMAINS, DOMAIN_MAP, CERT_TEMPLATES };
-import {bindTools} from './tools.js';
+import {bindTools,mountUpdate} from './tools.js';
 import {mountDateFields} from './entry.js';
 mountDateFields();
 

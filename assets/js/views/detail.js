@@ -1,3 +1,5 @@
+import {openExamPlan} from './exams.js'
+import {examsForDocument,domainsOf} from '../seed.js'
 import {recordSummary} from '../records.js'
 import {detailScores} from '../results.js'
 import {obligations,bindObligations} from '../obligations.js'
@@ -429,6 +431,8 @@ export function render(ctx) {
   }
 
   const tpl = TEMPLATE_MAP[cert.templateId] || {};
+  const sources=state.exams.filter(e=>e.resultCertId===cert.id||e.id===cert.outcomeExamId||e.linkedCertId===cert.id)
+  const available=examsForDocument(tpl).filter(t=>!sources.some(x=>x.templateId===t.id))
   const domain = domainMeta(cert.domainId);
   const st = certState(cert, tpl);
   const ce = ceProgress(cert, tpl);
@@ -444,6 +448,10 @@ export function render(ctx) {
 
       ${headerHTML(cert, tpl, domain, st)}
       ${coreCards(cert, tpl)}
+      ${sources.length||available.length?`<details class="card card--pad related-exams"><summary>关联考试 · ${sources.length} 条记录</summary>
+      ${sources.map(x=>`<a class="exam-link" href="#/exams" data-act="show-language-exam" data-source="${h(x.id)}">${h(x.name)} ${h(x.targetDate||'')} →</a>`).join('')}
+      ${available.map(t=>`<button class="btn btn--ghost btn--sm" data-act="plan-related" data-exam-type="${h(t.id)}">＋ ${h(t.examName||t.name)}</button>`).join('')}
+      </details>`:''}
       ${(cert.examScore||state.exams.find(x=>x.resultCertId===cert.id)?.score)?`<strong>考试总分 / 等级 · ${h(cert.examScore||state.exams.find(x=>x.resultCertId===cert.id)?.score)}</strong>`:""}${recordSummary(cert,state)}${visaPanel(cert,state)}${detailScores(cert)}${obligations(cert)}${flightPanel(cert)}
 
       <div class="detail-grid">
@@ -500,6 +508,7 @@ export function render(ctx) {
               ${kvRow(tpl.fee?'加入组织日期':'发证日期', cert.issuedOn ? fmtDate(cert.issuedOn, 'medium') : '')}
               ${kvRow('有效期', cert.validityType==='manual'?'按凭证核对':cert.validityType==='long'||cert.renewalLadder?.[cert.renewalStage]?.years===0?'长期有效':`${cert.renewalLadder?.[cert.renewalStage]?.years??cert.validityYears} 年`)}
               ${kvRow('到期日', cert.expiresOn ? fmtDate(cert.expiresOn, 'medium') : (cert.validityType === 'long' ? '长期' : ''))}
+              ${kvRow('所属领域',domainsOf(cert).map(id=>domainMeta(id).name).join(' · '))}
               ${kvRow('目录来源', tpl.name ? tpl.name : '', { raw: tpl.name ? `<a class="link" href="#/catalog?domain=${h(cert.domainId)}">${h(tpl.name)}</a>` : '' })}
             </dl>
             ${cert.notes ? `<div class="divider" style="margin:var(--sp-3) 0"></div>
@@ -532,6 +541,10 @@ export function mount({ root, state, route, navigate, render: rerender, store: s
 
   root.addEventListener('click', async (e) => {
     const act = e.target.closest('[data-act]')?.getAttribute('data-act');
+    if (act === 'plan-related'){
+      openExamPlan(store,e.target.closest('[data-exam-type]').dataset.examType,cert.id)
+      return
+    }
     if(act === 'show-language-exam'){
       sessionStorage.setItem('ct.focusLanguage',e.target.closest('[data-source]').dataset.source)
       return

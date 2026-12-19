@@ -163,7 +163,10 @@ export function buildSampleState() {
     onboarded: true,
     profile: {
       ...base.profile,
-      name: '示例用户',
+      name: '示例用户',birthDate:'1998-05-16',
+      educations:[{id:uid('edu'),level:'bachelor',school:'浙江工商大学',major:'会计学',fullTime:true,degree:true,diploma:true,startOn:'2016-09-01',graduateOn:'2020-06-30'}],
+      works:[{id:uid('work'),title:'审计助理',org:'青禾会计师事务所（虚构）',field:'accounting',employment:'全职',startOn:'2020-07-01',endOn:'2023-03-31'},
+        {id:uid('work'),title:'财务主管',org:'云帆智造有限公司（虚构）',field:'accounting',employment:'全职',startOn:'2023-04-01',endOn:''}],
       domains: domainIds.length ? domainIds : ['finance', 'drone', 'language', 'construction'],
       remindDays: 60,
     },

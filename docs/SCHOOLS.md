@@ -13,7 +13,7 @@
 | 3 | [软科 ARWU 2026](https://xuanxiao.org/rankings/arwu/world-academic-ranking) · [百强表](https://iecd.buct.edu.cn/2026/0907/c2926a222590/page.htm) | 100 所 |
 | 4 | [美国新闻与世界报道 US News 2026–2027](https://xuanxiao.org/rankings/usnews/global-rankings) · [百强表](https://www.ivypath-advisory.com/ranking/usnews-world/) | 100 所 |
 
-学校组合只展示一个标签。常春藤联盟优先于美国大学协会，后者优先于赠地大学和 R1 研究型大学。优先级仅用于控制标签数量。赠地制度、研究活动分类与办学性质彼此独立。英国院校按通行的公资助分类展示，不能据此判断学费和个人资格。
+学校组合只展示一个标签。常春藤联盟优先于常春藤扩展（Ivy Plus），两者优先于美国大学协会，后者优先于赠地大学和 R1 研究型大学。优先级仅用于控制标签数量。赠地制度、研究活动分类与办学性质彼此独立。英国院校按通行的公资助分类展示，不能据此判断学费和个人资格。
 
 - [罗素集团](https://www.russellgroup.ac.uk/)收录 24 校。[美国大学协会](https://www.aau.edu/resource-library/aau-member-universities-by-year-of-entry)收录 73 校，含加拿大的两所。
 - [卡内基研究活动分类](https://carnegieclassifications.acenet.edu/data-center/)按 2025 版 R1 整理，[校名对照](https://en.wikipedia.org/wiki/List_of_research_universities_in_the_United_States)含 187 条。合并、更名学校保留该版历史名称。
@@ -37,3 +37,14 @@
 ## 更新与安装
 
 仅主动检查时访问 GitHub 的正式版接口。确认后下载版本号更高的官方同名安装包并比对 GitHub 返回的 SHA-256。Windows 是单文件程序，替换前在原目录保留 .bak 副本。安卓交由系统安装器确认，需要授权安装来源。网页版本依赖托管站点部署。旧的同版本安装包需要手动覆盖才能取得本次改动，请先分别备份重要档案。
+
+Ivy Plus 采用 [Opportunity Insights 的 12 校口径](https://opportunityinsights.org/wp-content/uploads/2018/04/Codebook-MRC-Table-6.pdf)，包含常春藤八校、麻省理工学院、斯坦福大学、芝加哥大学和杜克大学。该分组不代表新增常春藤联盟成员。
+
+## 区域院校补录
+
+新增东亚、东南亚和欧洲院校 121 所。参考[香港教资会](https://www.ugc.edu.hk/doc/eng/ugc/publication/pamphlets/UGC_Pamphlet_2025.pdf)、[马来西亚高教部](https://jpt.mohe.gov.my/portal/index.php/en/hei/public-hei/public-universities)、[东盟大学网络](https://www.aunsec.org/discover-aun/thematic-networks/aunseed-net/member-universities)和[欧洲研究型大学组织](https://www.the-guild.eu/about/)。收录不代表进入百强或加入特定联盟。NTNU 需选择具体院校。
+
+## 研究分类与大学联盟
+
+[卡内基 2025 研究活动分类](https://carnegieclassifications.acenet.edu/data-center/)按该版英文校名匹配研究型一类（R1）187 所、研究型二类（R2）139 所。分类描述研究活动，不是学校综合排名。中文译名用于检索。
+[加拿大 U15](https://u15.ca/about-us/our-members/) 收录 15 所，优先于美国大学协会展示。[澳洲八大](https://go8.edu.au/about/members) 收录 8 所，阿德莱德大学新旧英文名称均可检索，保留档案原文。

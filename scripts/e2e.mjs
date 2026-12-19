@@ -21,6 +21,10 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const SHOTS = path.join(ROOT, '.e2e-shots');
 
+const {version} = JSON.parse(await fs.readFile(path.join(ROOT,'package.json'),'utf8'));
+const [major,minor] = version.split('.');
+const newer = [major,Number(minor)+1,0].join('.');
+
 const argv = process.argv.slice(2);
 const HEADFUL = argv.includes('--headful');
 const KEEP = argv.includes('--keep-shots');
@@ -255,6 +259,139 @@ async function main() {
     await cdp.screenshot(path.join(SHOTS,'24-consent.png'));
     if(await cdp.eval(`(()=>{const orig=window.close;let requested=false;window.close=()=>requested=true;document.querySelector('#decline').click();window.close=orig;return requested&&!document.querySelector('#wizard')&&!localStorage.getItem('certtrail:notice-v1')})()`))ok('拒绝请求关窗且不写同意标记');else bad('拒绝','错误');
     await cdp.send('Page.reload');await cdp.waitFor("document.querySelector('#agree-local')");
+    if(argv.includes('--refresh-ui')){
+      const wait=sel=>cdp.waitFor('document.querySelector('+JSON.stringify(sel)+')')
+      const click=async sel=>{await wait(sel);await cdp.eval('document.querySelector('+JSON.stringify(sel)+').click()');await sleep(280)}
+      const assert=async(expr,name)=>{if(!await cdp.eval(expr))throw Error(name);ok(name)}
+      await click('#agree-local')
+      if(argv.includes('--mobile')){
+        await click('#continue')
+        await click('[data-act=skip]')
+        await click('[data-act=skip]')
+        await click('[data-act=finish]')
+      }else{
+        await click('#skip-first')
+        await click('[data-confirm]')
+      }
+      await wait('#shell')
+      ok('引导跳过')
+      await cdp.eval(`window.fetch=async()=>({ok:true,json:async()=>({tag_name:'v${newer}'})});location.hash='#/settings'`)
+      await wait('[data-update-panel]')
+      await assert(`document.querySelector('[data-update-side]').textContent.includes('${newer}')&&!document.querySelector('[data-update-side]').hidden`,'自动检查与侧栏提示')
+      await cdp.eval(`window.ctUpdate('download','v${newer}',37)`)
+      await assert("document.querySelector('[data-update-panel] button').textContent.includes('37%')",'下载进度')
+      await cdp.eval(`window.ctUpdate('current','v${version}')`)
+      await assert("document.querySelector('[data-update-side]').hidden",'同版隐藏')
+      await click('[data-ct=demo]')
+      await cdp.eval("location.hash='#/'")
+      await wait('[data-status-index]')
+      await click('[data-status-index]')
+      await assert("document.querySelector('.donut__slice.picked')&&document.querySelector('[data-status-hint]').textContent.includes('%')&&!document.querySelector('.health__legend')",'环形选中与百分比')
+      await click('[data-status-index]')
+      await assert("!document.querySelector('.donut__slice.picked')",'再次点选复原')
+      await cdp.eval("location.hash='#/profile'")
+      await wait('#view')
+      await sleep(400)
+      await assert("document.body.innerText.includes('浙江工商大学')&&document.body.innerText.includes('云帆智造')",'示例学历与经历')
+      if(argv.includes('--directory')){
+        await cdp.eval("(()=>{const p=document.querySelector('[data-residence]');p.value='浙江';p.dispatchEvent(new Event('change',{bubbles:true}))})()")
+        await cdp.eval("location.hash='#/exams'")
+        await click('[data-act=new-exam]')
+        await wait('#exam-form')
+        await cdp.eval("(()=>{const f=document.querySelector('#exam-form').elements;f.templateId.value='jz1';f.templateId.dispatchEvent(new Event('change',{bubbles:true}))})()")
+        await assert("(()=>{const f=document.querySelector('#exam-form').elements;return f.province.value==='浙江'&&f.paymentDate.value==='2027-07-02'})()",'常住省份与一建预计缴费日')
+        await cdp.eval("(()=>{const f=document.querySelector('#exam-form').elements;f.registerDate.value='2027-06-01';f.registerDate.dispatchEvent(new Event('change',{bubbles:true}));f.province.value='广东';f.province.dispatchEvent(new Event('change',{bubbles:true}))})()")
+        await assert("(()=>{const f=document.querySelector('#exam-form').elements;return f.registerDate.value==='2027-06-01'&&f.paymentDate.value==='2027-07-03'})()",'跨省更新并保留手动报名日')
+        await click('[data-close]')
+        await click('a[href="#/exams/catalog"]')
+        await wait('.exam-library')
+        await assert("document.querySelectorAll('.exam-library .domain-tile').length===16",'考试目录按领域划分')
+        await click('[data-only-eligible]')
+        await assert("document.querySelectorAll('.exam-library .domain-tile').length<16&&document.querySelectorAll('.exam-library .domain-tile').length>0",'只显示明确符合的考试领域')
+        await click('a[href="#/exams/catalog/language"]')
+        await assert("document.querySelector('[data-only-eligible]').checked&&!document.querySelector('[data-exam-entry=tem4]')&&document.querySelector('[data-exam-entry=catti-en-w3]')",'筛选跨层保留并排除专业不符')
+        await click('[data-only-eligible]')
+        await click('[data-exam-group=es]>summary')
+        await click('[data-exam-entry=dele-grade-6]>summary')
+        await wait('[data-exam-entry=dele-grade-6] [data-exam-session]')
+        await assert("['报考条件','考试科目','报名时间','缴费时间','对应证件'].every(x=>document.querySelector('[data-exam-entry=dele-grade-6]').innerText.includes(x))",'展开考试详情')
+        await cdp.eval("(()=>{let d=document.querySelector('[data-exam-session]');d.value='2027-11-13';d.dispatchEvent(new Event('change',{bubbles:true}))})()")
+        await assert("document.querySelector('[data-exam-times]').textContent.includes('2027年9月29日')&&document.querySelector('.exam-library').scrollWidth<=document.querySelector('.exam-library').clientWidth+1",'场次联动和宽度')
+        await click('[data-add-plan=dele-grade-6]')
+        await assert("document.querySelector('[name=registerDate]').value==='2027-09-29'&&document.querySelector('[name=targetDate]').value==='2027-11-13'",'考期和报名日期带入计划')
+        await click('[data-submit]')
+        await wait('[data-see-plan]')
+        await assert("document.querySelector('[data-exam-entry=dele-grade-6] summary').textContent.includes('已加入计划')",'目录标注已加入计划')
+        await click('[data-see-plan]')
+        await wait('[data-act=new-exam]')
+        await assert("document.querySelector('#view').textContent.includes('DELE')",'从目录加入计划并查看')
+      }
+      if(argv.includes('--separate')){
+        await cdp.eval("location.hash='#/catalog'")
+        await click('[data-act=open-domain][data-domain=academic]')
+        await click('[data-act=toggle-group][data-group=degree]')
+        await sleep(300)
+        await wait('.tpl-detail[data-tpl=bachelor-degree]')
+        await assert("!document.querySelector('[data-tpl=gaokao-record]')&&!!document.querySelector('[data-tpl=bachelor-degree] [data-exam-type=gaokao-record]')",'高考仅作为毕业证的关联考试')
+        await click('[data-tpl=bachelor-degree] .related-exams summary')
+        await click('[data-tpl=bachelor-degree] [data-exam-type=gaokao-record]')
+        await wait('#exam-form')
+        await assert("document.querySelector('#exam-form [name=templateId]').value==='gaokao-record'&&document.querySelector('.exam-docs').textContent.includes('本科')",'考试计划反向显示学历凭证')
+        await click('[data-close]')
+        await cdp.eval("location.hash='#/certs'")
+        await click('[data-act=new-cert]')
+        await cdp.eval("(()=>{const d=document.querySelector('[name=_domain]');d.value='language';d.dispatchEvent(new Event('change'))})()")
+        await assert("!document.querySelector('[data-type=catti-en-w1]')&&!!document.querySelector('[data-type=catti-en-w-title]')&&document.querySelector('[data-type=tem4]').textContent.includes('证书')",'新增证件仅显示职称或证书')
+        await click('[data-close]')
+      }
+      if(argv.includes('--cross')){
+        await cdp.eval("location.hash='#/exams'")
+        await click('[data-act=new-exam]')
+        await cdp.eval("(()=>{const d=document.querySelector('#exam-form [name=customDomain]');d.value='language';d.dispatchEvent(new Event('change'))})()")
+        await wait('[data-choice=catti-en-si2]')
+        await assert("document.querySelectorAll('[data-choice^=catti-]').length===55",'语言类 55 项 CATTI')
+        await cdp.eval("for(let d=document.querySelector('[data-choice=catti-en-si2]').closest('details');d;d=d.parentElement.closest('details'))d.open=true")
+        await click('[data-choice=catti-en-si2]')
+        await assert("document.querySelector('[data-picked]').textContent.includes('同声传译')",'按语种选同传')
+        await click('[data-close]')
+        await cdp.eval("location.hash='#/certs'")
+        await click('[data-act=new-cert]')
+        await wait('[name=_domain]')
+        await cdp.eval("(()=>{const d=document.querySelector('[name=_domain]');d.value='medical';d.dispatchEvent(new Event('change'))})()")
+        await assert("document.querySelector('[data-type=naati-cshi] .field-tag').textContent==='语言类'&&!document.querySelector('.type-options').textContent.includes('交叉领域')",'医疗口译直接显示语言标签')
+        await click('[data-type=naati-cshi]')
+        await assert("document.querySelector('[data-cross] [value=medical]').checked",'医疗口译关联医药类')
+        await click('[data-cross] [value=education]')
+        await assert("document.querySelector('[data-cross-count]').textContent.includes('2')",'增加交叉领域')
+        await click('[data-close]')
+      }
+      if(argv.includes('--levels')){
+        await cdp.eval("location.hash='#/exams'")
+        await wait('[data-act=new-exam]')
+        await sleep(350)
+        await cdp.screenshot(path.join(SHOTS,argv.includes('--mobile')?'mobile-home.png':'desktop-home.png'))
+        await click('[data-act=new-exam]')
+        await cdp.eval("(()=>{const d=document.querySelector('#exam-form [name=customDomain]');d.value='language';d.dispatchEvent(new Event('change'))})()")
+        await wait('[data-choice=dele-grade-6]')
+        await cdp.eval("document.querySelector('[data-choice=dele-grade-6]').closest('details').open=true")
+        await click('[data-choice=dele-grade-6]')
+        await assert("document.querySelectorAll('[data-day]').length===2",'DELE C2 分级场次')
+        await click('[data-day=\"2027-11-13\"]')
+        await assert("document.querySelector('[name=registerDate]').value==='2027-09-29'",'报名截止日跟随考期')
+        await cdp.eval("document.querySelector('[data-sessions]').scrollIntoView({block:'center'})")
+        await sleep(350)
+        await cdp.screenshot(path.join(SHOTS,argv.includes('--mobile')?'mobile-levels.png':'desktop-levels.png'))
+        await cdp.eval("document.querySelector('[data-choice=hsk-grade-1]').closest('details').open=true")
+        await click('[data-choice=hsk-grade-1]')
+        await click('[data-day=\"2027-03-14\"]')
+        await cdp.eval("(()=>{const el=document.querySelector('[name=hskMode]');el.value='online';el.dispatchEvent(new Event('change'))})()")
+        await assert("document.querySelector('[name=registerDate]').value==='2027-03-04'",'机考截止日')
+        await click('[data-submit]')
+        await assert("document.querySelector('#view').textContent.includes('HSK')&&!document.querySelector('#exam-form')",'分级考试已保存')
+      }
+      if(consoleErrors.length)throw Error(consoleErrors.join(' '))
+      return
+    }
     await cdp.eval("document.querySelector('#agree-local').click();document.querySelector('#continue').click()");
 
     await cdp.waitFor(`document.querySelector('#wizard')`, { label: '引导向导出现' });

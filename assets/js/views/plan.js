@@ -4,6 +4,7 @@
  * 仪表盘回答"现在要关注什么"，这里回答"接下来一年我要做什么、什么时候做"。
  * 分成四段：已逾期 / 90 天内 / 一年内 / 一年以上。
  */
+import {domainsOf} from '../seed.js'
 import { domainMeta, EXAM_STATUS_META, summarize } from '../model.js';
 import { ic, h, emptyState, fmtDays, fmtDate, domainChip, toast } from '../ui.js';
 import { icon, domainIcon } from '../icons.js';
@@ -92,15 +93,17 @@ export function render(ctx) {
   const filterKind = app.query.planKind || 'all';
 
   const all=agenda(state,summary),span=Number(app.query.planSpan)||18
+  const records=new Map([...state.certificates,...state.exams].map(row=>[row.id,row]))
+  const eventDomains=e=>domainsOf(records.get(e.examId||e.certId)||e)
   let events = all;
-  if (filterDomain) events = events.filter((e) => e.domainId === filterDomain);
+  if (filterDomain) events = events.filter((e) => eventDomains(e).includes(filterDomain));
   if (filterKind !== 'all') events = events.filter((e) => e.kind === filterKind);
 
   const g = groupEvents(events);
   const hasAny = events.length > 0;
 
   /* 领域筛选项 */
-  const domainsInUse = [...new Set(all.map((e) => e.domainId))]
+  const domainsInUse = [...new Set(all.flatMap(eventDomains))]
     .map((id) => domainMeta(id))
     .filter((d) => d.id !== 'other');
 

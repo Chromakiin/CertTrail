@@ -22,6 +22,9 @@ public final class MainActivity extends Activity {
     private static final String HOME="https://"+HOST+"/index.html";
     private static final int PICK=11, SAVE=12;
     private WebView web;
+    void updateStatus(String phase,String tag,int pct,String detail){
+        runOnUiThread(()->{if(web!=null&&!isFinishing())web.evaluateJavascript("window.ctUpdate && window.ctUpdate("+JSONObject.quote(phase)+","+JSONObject.quote(tag)+","+pct+","+JSONObject.quote(detail)+")",null);});
+    }
     private final TrailUpdate updater=new TrailUpdate(this);
     private ValueCallback<Uri[]> picker;
     private final Exporter exporter=new Exporter();
@@ -199,7 +202,8 @@ public final class MainActivity extends Activity {
         });
     }
     public final class Exporter {
-        @JavascriptInterface public void checkUpdate(){runOnUiThread(updater::check);}
+        @JavascriptInterface public void checkUpdate(){runOnUiThread(()->updater.check(""));}
+        @JavascriptInterface public void applyUpdate(String tag){runOnUiThread(()->updater.check(tag));}
         @JavascriptInterface public boolean calendarActive(String id){return calendar.active(id);}
         @JavascriptInterface public String calendarStatus(String id){return calendar.status(id);}
         @JavascriptInterface public void calendarToggle(String id){runOnUiThread(()->calendar.toggle(id));}

@@ -1,193 +1,193 @@
 // 学校数据版本与名单依据见 docs/SCHOOLS.md。
 export const rankings=[["QS 前100 · 2027",["北京大学","清华大学","复旦大学","上海交通大学","南京大学","浙江大学","麻省理工学院","伦敦帝国理工学院","斯坦福大学","牛津大学","哈佛大学","剑桥大学","加州理工学院","苏黎世联邦理工学院","伦敦大学学院","新加坡国立大学","香港大学","南洋理工大学","宾夕法尼亚大学","康奈尔大学","耶鲁大学","香港中文大学","新南威尔士大学","约翰斯·霍普金斯大学","加州大学伯克利分校","洛桑联邦理工学院","墨尔本大学","芝加哥大学","慕尼黑工业大学","普林斯顿大学","悉尼大学","澳大利亚国立大学","麦吉尔大学","莫纳什大学","多伦多大学","香港科技大学","巴黎文理研究大学","爱丁堡大学","伦敦国王学院","首尔大学","东京大学","曼彻斯特大学","昆士兰大学","延世大学","哥伦比亚大学","巴黎理工学院","西北大学（美国）","英属哥伦比亚大学","代尔夫特理工大学","加州大学洛杉矶分校","香港理工大学","密歇根大学安娜堡分校","香港城市大学","高丽大学","台湾大学","卡内基梅隆大学","马来亚大学","布里斯托大学","纽约大学","鲁汶大学","阿姆斯特丹大学","慕尼黑大学","伦敦政治经济学院","法赫德国王石油与矿业大学","京都大学","韩国科学技术院","布朗大学","奥克兰大学","华威大学","伯明翰大学","杜克大学","隆德大学","得克萨斯大学奥斯汀分校","索邦大学","伊利诺伊大学厄巴纳-香槟分校","都柏林圣三一大学","巴黎萨克雷大学","西澳大学","利兹大学","阿德莱德大学","格拉斯哥大学","加州大学圣迭戈分校","瑞典皇家理工学院","谢菲尔德大学","布宜诺斯艾利斯大学","杜伦大学","海德堡大学","米兰理工大学","悉尼科技大学","乌普萨拉大学","哥本哈根大学","宾夕法尼亚州立大学","华盛顿大学","波士顿大学","大阪大学","阿尔伯塔大学","东京科学大学","诺丁汉大学","柏林自由大学","苏黎世大学","普渡大学","都柏林大学"]],["泰晤士前100 · 2027",["牛津大学","麻省理工学院","普林斯顿大学","斯坦福大学","剑桥大学","哈佛大学","加州理工学院","伦敦帝国理工学院","加州大学伯克利分校","耶鲁大学","清华大学","苏黎世联邦理工学院","北京大学","宾夕法尼亚大学","新加坡国立大学","芝加哥大学","约翰斯·霍普金斯大学","伦敦大学学院","哥伦比亚大学","加州大学洛杉矶分校","康奈尔大学","多伦多大学","密歇根大学安娜堡分校","卡内基梅隆大学","慕尼黑工业大学","华盛顿大学","东京大学","南洋理工大学","纽约大学","西北大学（美国）","爱丁堡大学","杜克大学","香港大学","墨尔本大学","浙江大学","洛桑联邦理工学院","加州大学圣迭戈分校","复旦大学","上海交通大学","伦敦国王学院","慕尼黑大学","香港中文大学","麦吉尔大学","英属哥伦比亚大学","鲁汶大学","海德堡大学","伦敦政治经济学院","伊利诺伊大学厄巴纳-香槟分校","佐治亚理工学院","代尔夫特理工大学","悉尼大学","中国科学技术大学","得克萨斯大学奥斯汀分校","威斯康星大学麦迪逊分校","卡罗林斯卡学院","首尔大学","巴黎文理研究大学","香港科技大学","南京大学","曼彻斯特大学","莫纳什大学","京都大学","阿姆斯特丹大学","韩国科学技术院","加州大学戴维斯分校","瓦格宁根大学","圣路易斯华盛顿大学","成均馆大学","莱顿大学","香港城市大学","加州大学圣塔芭芭拉分校","南加州大学","布朗大学","昆士兰大学","巴黎理工学院","新南威尔士大学","澳大利亚国立大学","巴黎萨克雷大学","香港理工大学","延世大学","哥本哈根大学","布里斯托大学","格拉斯哥大学","普渡大学","北卡罗来纳大学教堂山分校","波士顿大学","格罗宁根大学","明尼苏达大学双城校区","波恩大学","亚琛工业大学","柏林洪堡大学","范德堡大学","密歇根州立大学","柏林夏里特医学院","维也纳大学","哈尔滨工业大学","奥胡斯大学","俄亥俄州立大学","伯明翰大学","加州大学尔湾分校"]],["软科前100 · 2026",["哈佛大学","斯坦福大学","麻省理工学院","剑桥大学","加州大学伯克利分校","普林斯顿大学","牛津大学","哥伦比亚大学","芝加哥大学","加州理工学院","耶鲁大学","康奈尔大学","巴黎萨克雷大学","加州大学洛杉矶分校","宾夕法尼亚大学","华盛顿大学","伦敦大学学院","清华大学","苏黎世联邦理工学院","加州大学圣迭戈分校","加州大学旧金山分校","北京大学","约翰斯·霍普金斯大学","多伦多大学","浙江大学","纽约大学","上海交通大学","圣路易斯华盛顿大学","伦敦帝国理工学院","东京大学","西北大学（美国）","洛克菲勒大学","巴黎文理研究大学","哥本哈根大学","密歇根大学安娜堡分校","威斯康星大学麦迪逊分校","墨尔本大学","爱丁堡大学","中国科学技术大学","北卡罗来纳大学教堂山分校","复旦大学","卡罗林斯卡学院","京都大学","洛桑联邦理工学院","慕尼黑工业大学","伊利诺伊大学厄巴纳-香槟分校","得克萨斯大学奥斯汀分校","杜克大学","慕尼黑大学","科罗拉多大学博尔德分校","曼彻斯特大学","明尼苏达大学双城校区","新加坡国立大学","英属哥伦比亚大学","索邦大学","日内瓦大学","巴黎西岱大学","马里兰大学帕克分校","海德堡大学","乌得勒支大学","加州大学圣塔芭芭拉分校","中山大学","香港大学","得克萨斯大学西南医学中心","苏黎世大学","范德堡大学","伦敦国王学院","南加州大学","波恩大学","南京大学","魏茨曼科学研究学院","华中科技大学","麦吉尔大学","昆士兰大学","加州大学尔湾分校","莫纳什大学","四川大学","武汉大学","悉尼大学","西安交通大学","奥胡斯大学","新南威尔士大学","中南大学","南洋理工大学","格罗宁根大学","奥斯陆大学","鲁汶大学","首尔大学","东南大学","耶路撒冷希伯来大学","巴塞尔大学","布里斯托大学","俄亥俄州立大学","乌普萨拉大学","香港城市大学","德克萨斯大学安德森肿瘤中心","哈尔滨工业大学","根特大学","天津大学","普渡大学"]],["美国新闻前100 · 2027",["哈佛大学","麻省理工学院","斯坦福大学","牛津大学","剑桥大学","清华大学","加州大学伯克利分校","耶鲁大学","伦敦大学学院","哥伦比亚大学","加州大学洛杉矶分校","华盛顿大学","康奈尔大学","伦敦帝国理工学院","普林斯顿大学","新加坡国立大学","约翰斯·霍普金斯大学","宾夕法尼亚大学","北京大学","多伦多大学","密歇根大学安娜堡分校","加州大学旧金山分校","加州理工学院","加州大学圣迭戈分校","芝加哥大学","西北大学（美国）","南洋理工大学","香港中文大学","墨尔本大学","杜克大学","悉尼大学","圣路易斯华盛顿大学","苏黎世联邦理工学院","新南威尔士大学","浙江大学","纽约大学","上海交通大学","莫纳什大学","阿姆斯特丹大学","香港大学","爱丁堡大学","伦敦国王学院","英属哥伦比亚大学","昆士兰大学","哥本哈根大学","西奈山医学院","香港城市大学","鲁汶大学","复旦大学","慕尼黑大学","柏林洪堡大学","香港理工大学","中国科学院大学","乌得勒支大学","北卡罗来纳大学教堂山分校","得克萨斯大学奥斯汀分校","卡罗林斯卡学院","匹兹堡大学","中国科学技术大学","威斯康星大学麦迪逊分校","莱顿大学","巴黎西岱大学","柏林自由大学","埃默里大学","俄亥俄州立大学","苏黎世大学","索邦大学","海德堡大学","麦吉尔大学","曼彻斯特大学","范德堡大学","东京大学","慕尼黑工业大学","中山大学","南加州大学","明尼苏达大学双城校区","南京大学","格拉斯哥大学","格罗宁根大学","洛桑联邦理工学院","澳大利亚国立大学","香港科技大学","巴黎萨克雷大学","马里兰大学帕克分校","阿德莱德大学","悉尼科技大学","武汉大学","巴塞罗那大学","伊拉斯姆斯大学","西澳大学","阿姆斯特丹自由大学","华中科技大学","宾夕法尼亚州立大学","佐治亚理工学院","加州大学戴维斯分校","波士顿大学","伯明翰大学","伊利诺伊大学厄巴纳-香槟分校","加州大学尔湾分校","加州大学圣塔芭芭拉分校"]]]
 export const overseas=[["高丽大学","Korea University","私立"],
-["美利坚大学","American University","私立","R1研究型大学"],
-["亚利桑那州立大学","Arizona State University","公立","美国大学协会","R1研究型大学"],
-["奥本大学","Auburn University","公立","赠地大学","R1研究型大学"],
-["贝勒医学院","Baylor College of Medicine","私立","R1研究型大学"],
-["贝勒大学","Baylor University","私立","R1研究型大学"],
-["宾汉姆顿大学","Binghamton University","公立","R1研究型大学"],
-["波士顿学院","Boston College","私立","R1研究型大学"],
-["波士顿大学","Boston University","私立","美国大学协会","R1研究型大学"],
-["布兰迪斯大学","Brandeis University","私立","美国大学协会","R1研究型大学"],
-["杨百翰大学","Brigham Young University","私立","R1研究型大学"],
-["布朗大学","Brown University","私立","美国大学协会","R1研究型大学"],
-["加州理工学院","California Institute of Technology","私立","美国大学协会","R1研究型大学"],
-["卡内基梅隆大学","Carnegie Mellon University","私立","美国大学协会","R1研究型大学"],
-["凯斯西储大学","Case Western Reserve University","私立","美国大学协会","R1研究型大学"],
-["美国天主教大学","Catholic University of America","私立","R1研究型大学"],
-["克莱姆森大学","Clemson University","公立","赠地大学","R1研究型大学"],
-["科罗拉多矿业学院","Colorado School of Mines","公立","R1研究型大学"],
-["科罗拉多州立大学","Colorado State University-Fort Collins","公立","赠地大学","R1研究型大学"],
-["哥伦比亚大学","Columbia University in the City of New York","私立","美国大学协会","R1研究型大学"],
-["康奈尔大学","Cornell University","私立","美国大学协会","赠地大学","R1研究型大学"],
-["纽约市立大学研究生中心","CUNY Graduate School and University Center","公立","R1研究型大学"],
-["达特茅斯学院","Dartmouth College","私立","美国大学协会","R1研究型大学"],
-["德雷塞尔大学","Drexel University","私立","R1研究型大学"],
-["杜克大学","Duke University","私立","美国大学协会","R1研究型大学"],
-["东卡罗来纳大学","East Carolina University","公立","R1研究型大学"],
-["埃默里大学","Emory University","私立","美国大学协会","R1研究型大学"],
-["佛罗里达大西洋大学","Florida Atlantic University","公立","R1研究型大学"],
-["佛罗里达国际大学","Florida International University","公立","R1研究型大学"],
-["佛罗里达州立大学","Florida State University","公立","R1研究型大学"],
-["乔治梅森大学","George Mason University","公立","R1研究型大学"],
-["乔治华盛顿大学","George Washington University","私立","美国大学协会","R1研究型大学"],
-["乔治城大学","Georgetown University","私立","美国大学协会","R1研究型大学"],
-["佐治亚理工学院","Georgia Institute of Technology-Main Campus","公立","美国大学协会","R1研究型大学"],
-["佐治亚州立大学","Georgia State University","公立","R1研究型大学"],
-["哈佛大学","Harvard University","私立","美国大学协会","R1研究型大学"],
-["霍华德大学","Howard University","私立","R1研究型大学"],
-["印第安纳大学伯明顿分校","Indiana University Bloomington","公立","美国大学协会","R1研究型大学"],
-["印第安纳大学印第安纳波利斯分校","Indiana University Indianapolis","公立","R1研究型大学"],
-["爱荷华州立大学","Iowa State University","公立","赠地大学","R1研究型大学"],
-["约翰斯·霍普金斯大学","Johns Hopkins University","私立","美国大学协会","R1研究型大学"],
-["堪萨斯州立大学","Kansas State University","公立","赠地大学","R1研究型大学"],
-["肯特州立大学","Kent State University at Kent","公立","R1研究型大学"],
-["利哈伊大学","Lehigh University","私立","R1研究型大学"],
-["路易斯安那州立大学","Louisiana State University and Agricultural & Mechanical College","公立","赠地大学","R1研究型大学"],
-["芝加哥洛约拉大学","Loyola University Chicago","私立","R1研究型大学"],
-["麻省理工学院","Massachusetts Institute of Technology","私立","美国大学协会","赠地大学","R1研究型大学"],
-["南卡罗来纳医科大学","Medical University of South Carolina","公立","R1研究型大学"],
-["密歇根州立大学","Michigan State University","公立","美国大学协会","赠地大学","R1研究型大学"],
-["密歇根理工大学","Michigan Technological University","公立","R1研究型大学"],
-["密西西比州立大学","Mississippi State University","公立","赠地大学","R1研究型大学"],
-["密苏里科技大学","Missouri University of Science and Technology","公立","R1研究型大学"],
-["蒙大拿州立大学","Montana State University","公立","赠地大学","R1研究型大学"],
-["新泽西理工学院","New Jersey Institute of Technology","公立","R1研究型大学"],
-["新墨西哥州立大学","New Mexico State University-Main Campus","公立","赠地大学","R1研究型大学"],
-["纽约大学","New York University","私立","美国大学协会","R1研究型大学"],
-["北卡罗来纳州立大学","North Carolina State University at Raleigh","公立","赠地大学","R1研究型大学"],
-["北达科他州立大学","North Dakota State University-Main Campus","公立","赠地大学","R1研究型大学"],
-["东北大学（美国）","Northeastern University","私立","R1研究型大学"],
-["北亚利桑那大学","Northern Arizona University","公立","R1研究型大学"],
-["西北大学（美国）","Northwestern University","私立","美国大学协会","R1研究型大学"],
-["诺瓦东南大学","Nova Southeastern University","私立","R1研究型大学"],
-["俄亥俄州立大学","Ohio State University-Main Campus","公立","美国大学协会","赠地大学","R1研究型大学"],
-["俄亥俄大学","Ohio University-Main Campus","公立","R1研究型大学"],
-["俄克拉荷马州立大学","Oklahoma State University","公立","赠地大学","R1研究型大学"],
-["老道明大学","Old Dominion University","公立","R1研究型大学"],
-["俄勒冈州立大学","Oregon State University","公立","赠地大学","R1研究型大学"],
-["普林斯顿大学","Princeton University","私立","美国大学协会","R1研究型大学"],
-["普渡大学","Purdue University","公立","美国大学协会","赠地大学","R1研究型大学"],
-["伦斯勒理工学院","Rensselaer Polytechnic Institute","私立","R1研究型大学"],
-["莱斯大学","Rice University","私立","美国大学协会","R1研究型大学"],
-["罗格斯大学新布朗斯维克分校","Rutgers University-New Brunswick","公立","美国大学协会","赠地大学","R1研究型大学"],
-["圣路易斯大学","Saint Louis University","私立","R1研究型大学"],
-["圣迭戈州立大学","San Diego State University","公立","R1研究型大学"],
-["南伊利诺伊大学卡本代尔分校","Southern Illinois University-Carbondale","公立","R1研究型大学"],
-["南卫理公会大学","Southern Methodist University","私立","R1研究型大学"],
-["斯坦福大学","Stanford University","私立","美国大学协会","R1研究型大学"],
-["纽约州立大学石溪分校","Stony Brook University","公立","美国大学协会","R1研究型大学"],
-["雪城大学","Syracuse University","私立","R1研究型大学"],
-["天普大学","Temple University","公立","R1研究型大学"],
-["得克萨斯农工大学","Texas A & M University-College Station","公立","美国大学协会","赠地大学","R1研究型大学"],
-["得克萨斯理工大学","Texas Tech University","公立","R1研究型大学"],
-["宾夕法尼亚州立大学","The Pennsylvania State University","公立","美国大学协会","赠地大学","R1研究型大学"],
-["阿拉巴马大学","The University of Alabama","公立","R1研究型大学"],
-["蒙大拿大学","The University of Montana","公立","R1研究型大学"],
-["田纳西大学健康科学中心","The University of Tennessee Health Science Center","公立","R1研究型大学"],
-["田纳西大学诺克斯维尔分校","The University of Tennessee-Knoxville","公立","赠地大学","R1研究型大学"],
-["得克萨斯大学阿灵顿分校","The University of Texas at Arlington","公立","R1研究型大学"],
-["得克萨斯大学奥斯汀分校","The University of Texas at Austin","公立","美国大学协会","R1研究型大学"],
-["得克萨斯大学达拉斯分校","The University of Texas at Dallas","公立","R1研究型大学"],
-["得克萨斯大学埃尔帕索分校","The University of Texas at El Paso","公立","R1研究型大学"],
-["得克萨斯大学圣安东尼奥分校","The University of Texas at San Antonio","公立","R1研究型大学"],
-["得克萨斯大学休斯敦健康科学中心","The University of Texas Health Science Center at Houston","公立","R1研究型大学"],
-["得克萨斯大学圣安东尼奥健康科学中心","The University of Texas Health Science Center at San Antonio","公立","R1研究型大学"],
-["得克萨斯大学西南医学中心","The University of Texas Southwestern Medical Center","公立","R1研究型大学"],
-["塔夫茨大学","Tufts University","私立","美国大学协会","R1研究型大学"],
-["杜兰大学","Tulane University of Louisiana","私立","美国大学协会","R1研究型大学"],
-["纽约州立大学奥尔巴尼分校","University at Albany","公立","R1研究型大学"],
-["纽约州立大学布法罗分校","University at Buffalo","公立","美国大学协会","R1研究型大学"],
-["阿拉巴马大学伯明翰分校","University of Alabama at Birmingham","公立","美国大学协会","R1研究型大学"],
-["亚利桑那大学","University of Arizona","公立","美国大学协会","赠地大学","R1研究型大学"],
-["阿肯色大学","University of Arkansas","公立","赠地大学","R1研究型大学"],
-["加州大学伯克利分校","University of California, Berkeley","公立","美国大学协会","赠地大学","R1研究型大学"],
-["加州大学戴维斯分校","University of California, Davis","公立","美国大学协会","赠地大学","R1研究型大学"],
-["加州大学尔湾分校","University of California, Irvine","公立","美国大学协会","R1研究型大学"],
-["加州大学洛杉矶分校","University of California, Los Angeles","公立","美国大学协会","R1研究型大学"],
-["加州大学默塞德分校","University of California, Merced","公立","R1研究型大学"],
-["加州大学河滨分校","University of California, Riverside","公立","美国大学协会","R1研究型大学"],
-["加州大学圣迭戈分校","University of California, San Diego","公立","美国大学协会","R1研究型大学"],
-["加州大学旧金山分校","University of California, San Francisco","公立","R1研究型大学"],
-["加州大学圣塔芭芭拉分校","University of California, Santa Barbara","公立","美国大学协会","R1研究型大学"],
-["加州大学圣克鲁兹分校","University of California, Santa Cruz","公立","美国大学协会","R1研究型大学"],
-["中佛罗里达大学","University of Central Florida","公立","R1研究型大学"],
-["芝加哥大学","University of Chicago","私立","美国大学协会","R1研究型大学"],
-["辛辛那提大学","University of Cincinnati","公立","R1研究型大学"],
-["科罗拉多大学博尔德分校","University of Colorado Boulder","公立","美国大学协会","R1研究型大学"],
-["科罗拉多大学丹佛分校","University of Colorado Denver/Anschutz Medical Campus","公立","R1研究型大学"],
-["康涅狄格大学","University of Connecticut","公立","赠地大学","R1研究型大学"],
-["代顿大学","University of Dayton","私立","R1研究型大学"],
-["特拉华大学","University of Delaware","公立","赠地大学","R1研究型大学"],
-["丹佛大学","University of Denver","私立","R1研究型大学"],
-["佛罗里达大学","University of Florida","公立","美国大学协会","赠地大学","R1研究型大学"],
-["佐治亚大学","University of Georgia","公立","赠地大学","R1研究型大学"],
-["夏威夷大学马诺阿分校","University of Hawaii at Manoa","公立","赠地大学","R1研究型大学"],
-["休斯敦大学","University of Houston","公立","R1研究型大学"],
-["爱达荷大学","University of Idaho","公立","赠地大学","R1研究型大学"],
-["伊利诺伊大学芝加哥分校","University of Illinois Chicago","公立","R1研究型大学"],
-["伊利诺伊大学厄巴纳-香槟分校","University of Illinois Urbana-Champaign","公立","美国大学协会","赠地大学","R1研究型大学"],
-["爱荷华大学","University of Iowa","公立","美国大学协会","R1研究型大学"],
-["堪萨斯大学","University of Kansas","公立","美国大学协会","R1研究型大学"],
-["肯塔基大学","University of Kentucky","公立","赠地大学","R1研究型大学"],
-["路易斯安那大学拉法叶分校","University of Louisiana at Lafayette","公立","R1研究型大学"],
-["路易斯维尔大学","University of Louisville","公立","R1研究型大学"],
-["缅因大学","University of Maine","公立","赠地大学","R1研究型大学"],
-["马里兰大学巴尔的摩县分校","University of Maryland-Baltimore County","公立","R1研究型大学"],
-["马里兰大学帕克分校","University of Maryland-College Park","公立","美国大学协会","赠地大学","R1研究型大学"],
-["马里兰大学巴尔的摩分校","University of Maryland, Baltimore","公立","R1研究型大学"],
-["马萨诸塞大学阿默斯特分校","University of Massachusetts-Amherst","公立","赠地大学","R1研究型大学"],
-["马萨诸塞大学波士顿分校","University of Massachusetts-Boston","公立","R1研究型大学"],
-["马萨诸塞大学洛厄尔分校","University of Massachusetts-Lowell","公立","R1研究型大学"],
-["孟菲斯大学","University of Memphis","公立","R1研究型大学"],
-["迈阿密大学","University of Miami","私立","美国大学协会","R1研究型大学"],
-["密歇根大学安娜堡分校","University of Michigan-Ann Arbor","公立","美国大学协会","R1研究型大学"],
-["明尼苏达大学双城校区","University of Minnesota-Twin Cities","公立","美国大学协会","赠地大学","R1研究型大学"],
-["密西西比大学","University of Mississippi","公立","R1研究型大学"],
-["密苏里大学哥伦比亚分校","University of Missouri-Columbia","公立","美国大学协会","赠地大学","R1研究型大学"],
-["密苏里大学堪萨斯城分校","University of Missouri-Kansas City","公立","R1研究型大学"],
-["内布拉斯加大学医学中心","University of Nebraska Medical Center","公立","R1研究型大学"],
-["内布拉斯加大学林肯分校","University of Nebraska-Lincoln","公立","赠地大学","R1研究型大学"],
-["内华达大学拉斯维加斯分校","University of Nevada-Las Vegas","公立","R1研究型大学"],
-["内华达大学里诺分校","University of Nevada-Reno","公立","赠地大学","R1研究型大学"],
-["新罕布什尔大学","University of New Hampshire-Main Campus","公立","赠地大学","R1研究型大学"],
-["新墨西哥大学","University of New Mexico-Main Campus","公立","R1研究型大学"],
-["北卡罗来纳大学教堂山分校","University of North Carolina at Chapel Hill","公立","美国大学协会","R1研究型大学"],
-["北卡罗来纳大学夏洛特分校","University of North Carolina at Charlotte","公立","R1研究型大学"],
-["北达科他大学","University of North Dakota","公立","R1研究型大学"],
-["北得克萨斯大学","University of North Texas","公立","R1研究型大学"],
-["圣母大学","University of Notre Dame","私立","美国大学协会","R1研究型大学"],
-["俄克拉荷马大学","University of Oklahoma-Norman Campus","公立","R1研究型大学"],
-["俄勒冈大学","University of Oregon","公立","美国大学协会","R1研究型大学"],
-["宾夕法尼亚大学","University of Pennsylvania","私立","美国大学协会","R1研究型大学"],
-["匹兹堡大学","University of Pittsburgh-Pittsburgh Campus","公立","美国大学协会","R1研究型大学"],
-["罗德岛大学","University of Rhode Island","公立","赠地大学","R1研究型大学"],
-["罗彻斯特大学","University of Rochester","私立","美国大学协会","R1研究型大学"],
-["南卡罗来纳大学哥伦比亚分校","University of South Carolina-Columbia","公立","R1研究型大学"],
-["南佛罗里达大学","University of South Florida","公立","美国大学协会","R1研究型大学"],
-["南加州大学","University of Southern California","私立","美国大学协会","R1研究型大学"],
-["南密西西比大学","University of Southern Mississippi","公立","R1研究型大学"],
-["托莱多大学","University of Toledo","公立","R1研究型大学"],
-["犹他大学","University of Utah","公立","美国大学协会","R1研究型大学"],
-["佛蒙特大学","University of Vermont","公立","赠地大学","R1研究型大学"],
-["弗吉尼亚大学","University of Virginia-Main Campus","公立","美国大学协会","R1研究型大学"],
-["华盛顿大学","University of Washington-Seattle Campus","公立","美国大学协会","R1研究型大学"],
-["威斯康星大学麦迪逊分校","University of Wisconsin-Madison","公立","美国大学协会","赠地大学","R1研究型大学"],
-["威斯康星大学密尔沃基分校","University of Wisconsin-Milwaukee","公立","R1研究型大学"],
-["怀俄明大学","University of Wyoming","公立","赠地大学","R1研究型大学"],
-["犹他州立大学","Utah State University","公立","赠地大学","R1研究型大学"],
-["范德堡大学","Vanderbilt University","私立","美国大学协会","R1研究型大学"],
-["弗吉尼亚联邦大学","Virginia Commonwealth University","公立","R1研究型大学"],
-["弗吉尼亚理工大学","Virginia Polytechnic Institute and State University","公立","赠地大学","R1研究型大学"],
-["华盛顿州立大学","Washington State University","公立","赠地大学","R1研究型大学"],
-["圣路易斯华盛顿大学","Washington University in St Louis","私立","美国大学协会","R1研究型大学"],
-["韦恩州立大学","Wayne State University","公立","R1研究型大学"],
-["威尔康奈尔医学院","Weill Cornell Medicine","私立","R1研究型大学"],
-["西弗吉尼亚大学","West Virginia University","公立","赠地大学","R1研究型大学"],
-["威廉玛丽学院","William & Mary","公立","R1研究型大学"],
-["伍斯特理工学院","Worcester Polytechnic Institute","私立","R1研究型大学"],
-["耶鲁大学","Yale University","私立","美国大学协会","R1研究型大学"],
+["美利坚大学","American University","私立","研究型一类（R1）"],
+["亚利桑那州立大学","Arizona State University","公立","美国大学协会","研究型一类（R1）"],
+["奥本大学","Auburn University","公立","赠地大学","研究型一类（R1）"],
+["贝勒医学院","Baylor College of Medicine","私立","研究型一类（R1）"],
+["贝勒大学","Baylor University","私立","研究型一类（R1）"],
+["宾汉姆顿大学","Binghamton University","公立","研究型一类（R1）"],
+["波士顿学院","Boston College","私立","研究型一类（R1）"],
+["波士顿大学","Boston University","私立","美国大学协会","研究型一类（R1）"],
+["布兰迪斯大学","Brandeis University","私立","美国大学协会","研究型一类（R1）"],
+["杨百翰大学","Brigham Young University","私立","研究型一类（R1）"],
+["布朗大学","Brown University","私立","美国大学协会","研究型一类（R1）"],
+["加州理工学院","California Institute of Technology","私立","美国大学协会","研究型一类（R1）"],
+["卡内基梅隆大学","Carnegie Mellon University","私立","美国大学协会","研究型一类（R1）"],
+["凯斯西储大学","Case Western Reserve University","私立","美国大学协会","研究型一类（R1）"],
+["美国天主教大学","Catholic University of America","私立","研究型一类（R1）"],
+["克莱姆森大学","Clemson University","公立","赠地大学","研究型一类（R1）"],
+["科罗拉多矿业学院","Colorado School of Mines","公立","研究型一类（R1）"],
+["科罗拉多州立大学","Colorado State University-Fort Collins","公立","赠地大学","研究型一类（R1）"],
+["哥伦比亚大学","Columbia University in the City of New York","私立","美国大学协会","研究型一类（R1）"],
+["康奈尔大学","Cornell University","私立","美国大学协会","赠地大学","研究型一类（R1）"],
+["纽约市立大学研究生中心","CUNY Graduate School and University Center","公立","研究型一类（R1）"],
+["达特茅斯学院","Dartmouth College","私立","美国大学协会","研究型一类（R1）"],
+["德雷塞尔大学","Drexel University","私立","研究型一类（R1）"],
+["杜克大学","Duke University","私立","美国大学协会","研究型一类（R1）"],
+["东卡罗来纳大学","East Carolina University","公立","研究型一类（R1）"],
+["埃默里大学","Emory University","私立","美国大学协会","研究型一类（R1）"],
+["佛罗里达大西洋大学","Florida Atlantic University","公立","研究型一类（R1）"],
+["佛罗里达国际大学","Florida International University","公立","研究型一类（R1）"],
+["佛罗里达州立大学","Florida State University","公立","研究型一类（R1）"],
+["乔治梅森大学","George Mason University","公立","研究型一类（R1）"],
+["乔治华盛顿大学","George Washington University","私立","美国大学协会","研究型一类（R1）"],
+["乔治城大学","Georgetown University","私立","美国大学协会","研究型一类（R1）"],
+["佐治亚理工学院","Georgia Institute of Technology-Main Campus","公立","美国大学协会","研究型一类（R1）"],
+["佐治亚州立大学","Georgia State University","公立","研究型一类（R1）"],
+["哈佛大学","Harvard University","私立","美国大学协会","研究型一类（R1）"],
+["霍华德大学","Howard University","私立","研究型一类（R1）"],
+["印第安纳大学伯明顿分校","Indiana University Bloomington","公立","美国大学协会","研究型一类（R1）"],
+["印第安纳大学印第安纳波利斯分校","Indiana University Indianapolis","公立","研究型一类（R1）"],
+["爱荷华州立大学","Iowa State University","公立","赠地大学","研究型一类（R1）"],
+["约翰斯·霍普金斯大学","Johns Hopkins University","私立","美国大学协会","研究型一类（R1）"],
+["堪萨斯州立大学","Kansas State University","公立","赠地大学","研究型一类（R1）"],
+["肯特州立大学","Kent State University at Kent","公立","研究型一类（R1）"],
+["利哈伊大学","Lehigh University","私立","研究型一类（R1）"],
+["路易斯安那州立大学","Louisiana State University and Agricultural & Mechanical College","公立","赠地大学","研究型一类（R1）"],
+["芝加哥洛约拉大学","Loyola University Chicago","私立","研究型一类（R1）"],
+["麻省理工学院","Massachusetts Institute of Technology","私立","美国大学协会","赠地大学","研究型一类（R1）"],
+["南卡罗来纳医科大学","Medical University of South Carolina","公立","研究型一类（R1）"],
+["密歇根州立大学","Michigan State University","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["密歇根理工大学","Michigan Technological University","公立","研究型一类（R1）"],
+["密西西比州立大学","Mississippi State University","公立","赠地大学","研究型一类（R1）"],
+["密苏里科技大学","Missouri University of Science and Technology","公立","研究型一类（R1）"],
+["蒙大拿州立大学","Montana State University","公立","赠地大学","研究型一类（R1）"],
+["新泽西理工学院","New Jersey Institute of Technology","公立","研究型一类（R1）"],
+["新墨西哥州立大学","New Mexico State University-Main Campus","公立","赠地大学","研究型一类（R1）"],
+["纽约大学","New York University","私立","美国大学协会","研究型一类（R1）"],
+["北卡罗来纳州立大学","North Carolina State University at Raleigh","公立","赠地大学","研究型一类（R1）"],
+["北达科他州立大学","North Dakota State University-Main Campus","公立","赠地大学","研究型一类（R1）"],
+["东北大学（美国）","Northeastern University","私立","研究型一类（R1）"],
+["北亚利桑那大学","Northern Arizona University","公立","研究型一类（R1）"],
+["西北大学（美国）","Northwestern University","私立","美国大学协会","研究型一类（R1）"],
+["诺瓦东南大学","Nova Southeastern University","私立","研究型一类（R1）"],
+["俄亥俄州立大学","Ohio State University-Main Campus","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["俄亥俄大学","Ohio University-Main Campus","公立","研究型一类（R1）"],
+["俄克拉荷马州立大学","Oklahoma State University","公立","赠地大学","研究型一类（R1）"],
+["老道明大学","Old Dominion University","公立","研究型一类（R1）"],
+["俄勒冈州立大学","Oregon State University","公立","赠地大学","研究型一类（R1）"],
+["普林斯顿大学","Princeton University","私立","美国大学协会","研究型一类（R1）"],
+["普渡大学","Purdue University","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["伦斯勒理工学院","Rensselaer Polytechnic Institute","私立","研究型一类（R1）"],
+["莱斯大学","Rice University","私立","美国大学协会","研究型一类（R1）"],
+["罗格斯大学新布朗斯维克分校","Rutgers University-New Brunswick","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["圣路易斯大学","Saint Louis University","私立","研究型一类（R1）"],
+["圣迭戈州立大学","San Diego State University","公立","研究型一类（R1）"],
+["南伊利诺伊大学卡本代尔分校","Southern Illinois University-Carbondale","公立","研究型一类（R1）"],
+["南卫理公会大学","Southern Methodist University","私立","研究型一类（R1）"],
+["斯坦福大学","Stanford University","私立","美国大学协会","研究型一类（R1）"],
+["纽约州立大学石溪分校","Stony Brook University","公立","美国大学协会","研究型一类（R1）"],
+["雪城大学","Syracuse University","私立","研究型一类（R1）"],
+["天普大学","Temple University","公立","研究型一类（R1）"],
+["得克萨斯农工大学","Texas A & M University-College Station","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["得克萨斯理工大学","Texas Tech University","公立","研究型一类（R1）"],
+["宾夕法尼亚州立大学","The Pennsylvania State University","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["阿拉巴马大学","The University of Alabama","公立","研究型一类（R1）"],
+["蒙大拿大学","The University of Montana","公立","研究型一类（R1）"],
+["田纳西大学健康科学中心","The University of Tennessee Health Science Center","公立","研究型一类（R1）"],
+["田纳西大学诺克斯维尔分校","The University of Tennessee-Knoxville","公立","赠地大学","研究型一类（R1）"],
+["得克萨斯大学阿灵顿分校","The University of Texas at Arlington","公立","研究型一类（R1）"],
+["得克萨斯大学奥斯汀分校","The University of Texas at Austin","公立","美国大学协会","研究型一类（R1）"],
+["得克萨斯大学达拉斯分校","The University of Texas at Dallas","公立","研究型一类（R1）"],
+["得克萨斯大学埃尔帕索分校","The University of Texas at El Paso","公立","研究型一类（R1）"],
+["得克萨斯大学圣安东尼奥分校","The University of Texas at San Antonio","公立","研究型一类（R1）"],
+["得克萨斯大学休斯敦健康科学中心","The University of Texas Health Science Center at Houston","公立","研究型一类（R1）"],
+["得克萨斯大学圣安东尼奥健康科学中心","The University of Texas Health Science Center at San Antonio","公立","研究型一类（R1）"],
+["得克萨斯大学西南医学中心","The University of Texas Southwestern Medical Center","公立","研究型一类（R1）"],
+["塔夫茨大学","Tufts University","私立","美国大学协会","研究型一类（R1）"],
+["杜兰大学","Tulane University of Louisiana","私立","美国大学协会","研究型一类（R1）"],
+["纽约州立大学奥尔巴尼分校","University at Albany","公立","研究型一类（R1）"],
+["纽约州立大学布法罗分校","University at Buffalo","公立","美国大学协会","研究型一类（R1）"],
+["阿拉巴马大学伯明翰分校","University of Alabama at Birmingham","公立","美国大学协会","研究型一类（R1）"],
+["亚利桑那大学","University of Arizona","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["阿肯色大学","University of Arkansas","公立","赠地大学","研究型一类（R1）"],
+["加州大学伯克利分校","University of California, Berkeley","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["加州大学戴维斯分校","University of California, Davis","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["加州大学尔湾分校","University of California, Irvine","公立","美国大学协会","研究型一类（R1）"],
+["加州大学洛杉矶分校","University of California, Los Angeles","公立","美国大学协会","研究型一类（R1）"],
+["加州大学默塞德分校","University of California, Merced","公立","研究型一类（R1）"],
+["加州大学河滨分校","University of California, Riverside","公立","美国大学协会","研究型一类（R1）"],
+["加州大学圣迭戈分校","University of California, San Diego","公立","美国大学协会","研究型一类（R1）"],
+["加州大学旧金山分校","University of California, San Francisco","公立","研究型一类（R1）"],
+["加州大学圣塔芭芭拉分校","University of California, Santa Barbara","公立","美国大学协会","研究型一类（R1）"],
+["加州大学圣克鲁兹分校","University of California, Santa Cruz","公立","美国大学协会","研究型一类（R1）"],
+["中佛罗里达大学","University of Central Florida","公立","研究型一类（R1）"],
+["芝加哥大学","University of Chicago","私立","美国大学协会","研究型一类（R1）"],
+["辛辛那提大学","University of Cincinnati","公立","研究型一类（R1）"],
+["科罗拉多大学博尔德分校","University of Colorado Boulder","公立","美国大学协会","研究型一类（R1）"],
+["科罗拉多大学丹佛分校","University of Colorado Denver/Anschutz Medical Campus","公立","研究型一类（R1）"],
+["康涅狄格大学","University of Connecticut","公立","赠地大学","研究型一类（R1）"],
+["代顿大学","University of Dayton","私立","研究型一类（R1）"],
+["特拉华大学","University of Delaware","公立","赠地大学","研究型一类（R1）"],
+["丹佛大学","University of Denver","私立","研究型一类（R1）"],
+["佛罗里达大学","University of Florida","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["佐治亚大学","University of Georgia","公立","赠地大学","研究型一类（R1）"],
+["夏威夷大学马诺阿分校","University of Hawaii at Manoa","公立","赠地大学","研究型一类（R1）"],
+["休斯敦大学","University of Houston","公立","研究型一类（R1）"],
+["爱达荷大学","University of Idaho","公立","赠地大学","研究型一类（R1）"],
+["伊利诺伊大学芝加哥分校","University of Illinois Chicago","公立","研究型一类（R1）"],
+["伊利诺伊大学厄巴纳-香槟分校","University of Illinois Urbana-Champaign","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["爱荷华大学","University of Iowa","公立","美国大学协会","研究型一类（R1）"],
+["堪萨斯大学","University of Kansas","公立","美国大学协会","研究型一类（R1）"],
+["肯塔基大学","University of Kentucky","公立","赠地大学","研究型一类（R1）"],
+["路易斯安那大学拉法叶分校","University of Louisiana at Lafayette","公立","研究型一类（R1）"],
+["路易斯维尔大学","University of Louisville","公立","研究型一类（R1）"],
+["缅因大学","University of Maine","公立","赠地大学","研究型一类（R1）"],
+["马里兰大学巴尔的摩县分校","University of Maryland-Baltimore County","公立","研究型一类（R1）"],
+["马里兰大学帕克分校","University of Maryland-College Park","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["马里兰大学巴尔的摩分校","University of Maryland, Baltimore","公立","研究型一类（R1）"],
+["马萨诸塞大学阿默斯特分校","University of Massachusetts-Amherst","公立","赠地大学","研究型一类（R1）"],
+["马萨诸塞大学波士顿分校","University of Massachusetts-Boston","公立","研究型一类（R1）"],
+["马萨诸塞大学洛厄尔分校","University of Massachusetts-Lowell","公立","研究型一类（R1）"],
+["孟菲斯大学","University of Memphis","公立","研究型一类（R1）"],
+["迈阿密大学","University of Miami","私立","美国大学协会","研究型一类（R1）"],
+["密歇根大学安娜堡分校","University of Michigan-Ann Arbor","公立","美国大学协会","研究型一类（R1）"],
+["明尼苏达大学双城校区","University of Minnesota-Twin Cities","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["密西西比大学","University of Mississippi","公立","研究型一类（R1）"],
+["密苏里大学哥伦比亚分校","University of Missouri-Columbia","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["密苏里大学堪萨斯城分校","University of Missouri-Kansas City","公立","研究型一类（R1）"],
+["内布拉斯加大学医学中心","University of Nebraska Medical Center","公立","研究型一类（R1）"],
+["内布拉斯加大学林肯分校","University of Nebraska-Lincoln","公立","赠地大学","研究型一类（R1）"],
+["内华达大学拉斯维加斯分校","University of Nevada-Las Vegas","公立","研究型一类（R1）"],
+["内华达大学里诺分校","University of Nevada-Reno","公立","赠地大学","研究型一类（R1）"],
+["新罕布什尔大学","University of New Hampshire-Main Campus","公立","赠地大学","研究型一类（R1）"],
+["新墨西哥大学","University of New Mexico-Main Campus","公立","研究型一类（R1）"],
+["北卡罗来纳大学教堂山分校","University of North Carolina at Chapel Hill","公立","美国大学协会","研究型一类（R1）"],
+["北卡罗来纳大学夏洛特分校","University of North Carolina at Charlotte","公立","研究型一类（R1）"],
+["北达科他大学","University of North Dakota","公立","研究型一类（R1）"],
+["北得克萨斯大学","University of North Texas","公立","研究型一类（R1）"],
+["圣母大学","University of Notre Dame","私立","美国大学协会","研究型一类（R1）"],
+["俄克拉荷马大学","University of Oklahoma-Norman Campus","公立","研究型一类（R1）"],
+["俄勒冈大学","University of Oregon","公立","美国大学协会","研究型一类（R1）"],
+["宾夕法尼亚大学","University of Pennsylvania","私立","美国大学协会","研究型一类（R1）"],
+["匹兹堡大学","University of Pittsburgh-Pittsburgh Campus","公立","美国大学协会","研究型一类（R1）"],
+["罗德岛大学","University of Rhode Island","公立","赠地大学","研究型一类（R1）"],
+["罗彻斯特大学","University of Rochester","私立","美国大学协会","研究型一类（R1）"],
+["南卡罗来纳大学哥伦比亚分校","University of South Carolina-Columbia","公立","研究型一类（R1）"],
+["南佛罗里达大学","University of South Florida","公立","美国大学协会","研究型一类（R1）"],
+["南加州大学","University of Southern California","私立","美国大学协会","研究型一类（R1）"],
+["南密西西比大学","University of Southern Mississippi","公立","研究型一类（R1）"],
+["托莱多大学","University of Toledo","公立","研究型一类（R1）"],
+["犹他大学","University of Utah","公立","美国大学协会","研究型一类（R1）"],
+["佛蒙特大学","University of Vermont","公立","赠地大学","研究型一类（R1）"],
+["弗吉尼亚大学","University of Virginia-Main Campus","公立","美国大学协会","研究型一类（R1）"],
+["华盛顿大学","University of Washington-Seattle Campus","公立","美国大学协会","研究型一类（R1）"],
+["威斯康星大学麦迪逊分校","University of Wisconsin-Madison","公立","美国大学协会","赠地大学","研究型一类（R1）"],
+["威斯康星大学密尔沃基分校","University of Wisconsin-Milwaukee","公立","研究型一类（R1）"],
+["怀俄明大学","University of Wyoming","公立","赠地大学","研究型一类（R1）"],
+["犹他州立大学","Utah State University","公立","赠地大学","研究型一类（R1）"],
+["范德堡大学","Vanderbilt University","私立","美国大学协会","研究型一类（R1）"],
+["弗吉尼亚联邦大学","Virginia Commonwealth University","公立","研究型一类（R1）"],
+["弗吉尼亚理工大学","Virginia Polytechnic Institute and State University","公立","赠地大学","研究型一类（R1）"],
+["华盛顿州立大学","Washington State University","公立","赠地大学","研究型一类（R1）"],
+["圣路易斯华盛顿大学","Washington University in St Louis","私立","美国大学协会","研究型一类（R1）"],
+["韦恩州立大学","Wayne State University","公立","研究型一类（R1）"],
+["威尔康奈尔医学院","Weill Cornell Medicine","私立","研究型一类（R1）"],
+["西弗吉尼亚大学","West Virginia University","公立","赠地大学","研究型一类（R1）"],
+["威廉玛丽学院","William & Mary","公立","研究型一类（R1）"],
+["伍斯特理工学院","Worcester Polytechnic Institute","私立","研究型一类（R1）"],
+["耶鲁大学","Yale University","私立","美国大学协会","研究型一类（R1）"],
 ["伯明翰大学","University of Birmingham","公立","罗素集团"],
 ["布里斯托大学","University of Bristol","公立","罗素集团"],
 ["剑桥大学","University of Cambridge","公立","罗素集团"],
@@ -3509,3 +3509,297 @@ export const mainland={"公立": ["北京大学",
 "广东以色列理工学院",
 "香港城市大学（东莞）"], "境外办学": ["海南比勒费尔德应用科学大学",
 "海南洛桑旅游大学"]}
+
+// 中文名、英文名、别名。星号标识私立，按当地公共资助体系归类。
+export const regionalAliases=[]
+for(const line of `北海道大学|Hokkaido University|北海道大
+东北大学（日本）|Tohoku University|日本东北大学|東北大学
+名古屋大学|Nagoya University|名大
+九州大学|Kyushu University|九大
+筑波大学|University of Tsukuba|筑波大
+一桥大学|Hitotsubashi University|一橋大学
+神户大学|Kobe University|神戸大学
+广岛大学|Hiroshima University|広島大学
+东京艺术大学|Tokyo University of the Arts|東京藝術大学
+东京外国语大学|Tokyo University of Foreign Studies|TUFS
+大阪公立大学|Osaka Metropolitan University
+*早稻田大学|Waseda University|早稻田|早稲田大学|Waseda
+*庆应义塾大学|Keio University|庆应|慶應義塾大学|Keio
+*上智大学|Sophia University|上智
+*立命馆大学|Ritsumeikan University|立命館大学
+*同志社大学|Doshisha University
+*明治大学|Meiji University
+*浦项科技大学|Pohang University of Science and Technology|POSTECH|浦项工科大学
+*汉阳大学|Hanyang University|한양대학교
+*梨花女子大学|Ewha Womans University|梨花女大|이화여자대학교
+*庆熙大学|Kyung Hee University|경희대학교
+*西江大学|Sogang University
+*韩国中央大学|Chung-Ang University|中央大学（韩国）
+釜山国立大学|Pusan National University|釜山大学
+蔚山科学技术院|Ulsan National Institute of Science and Technology|UNIST
+香港浸会大学|Hong Kong Baptist University|HKBU|港浸会|香港浸會大學
+香港教育大学|The Education University of Hong Kong|EdUHK|香港教育大學
+岭南大学（香港）|Lingnan University|香港岭南大学|嶺南大學
+澳门大学|University of Macau|澳大|澳門大學
+澳门理工大学|Macao Polytechnic University|澳門理工大學
+*澳门科技大学|Macau University of Science and Technology|澳科大|澳門科技大學
+台湾清华大学|National Tsing Hua University|NTHU|新竹清华大学|國立清華大學
+台湾阳明交通大学|National Yang Ming Chiao Tung University|NYCU|阳明交通大学|國立陽明交通大學
+台湾成功大学|National Cheng Kung University|NCKU|成功大学|國立成功大學
+台湾政治大学|National Chengchi University|NCCU|國立政治大學
+台湾师范大学|National Taiwan Normal University|NTNU Taiwan|國立臺灣師範大學
+台湾科技大学|National Taiwan University of Science and Technology|NTUST|台科大
+新加坡管理大学|Singapore Management University|SMU Singapore|新加坡管大
+新加坡科技设计大学|Singapore University of Technology and Design|SUTD|新加坡科技与设计大学
+新加坡理工大学|Singapore Institute of Technology|SIT Singapore
+新加坡社科大学|Singapore University of Social Sciences|SUSS|新加坡社会科学大学
+马来西亚理科大学|Universiti Sains Malaysia|USM|马来西亚理大
+马来西亚国民大学|Universiti Kebangsaan Malaysia|UKM|马来西亚国立大学|National University of Malaysia
+马来西亚博特拉大学|Universiti Putra Malaysia|UPM|博特拉大学
+马来西亚理工大学|Universiti Teknologi Malaysia|UTM
+马来西亚北方大学|Universiti Utara Malaysia|UUM
+*泰莱大学|Taylor's University|马来西亚泰莱大学
+*双威大学|Sunway University
+*马来西亚国油科技大学|Universiti Teknologi PETRONAS|UTP
+朱拉隆功大学|Chulalongkorn University|朱拉大学|Chula
+玛希隆大学|Mahidol University|玛希敦大学
+清迈大学|Chiang Mai University
+泰国法政大学|Thammasat University|法政大学（泰国）
+泰国农业大学|Kasetsart University
+印度尼西亚大学|Universitas Indonesia|印尼大学|University of Indonesia
+万隆理工学院|Institut Teknologi Bandung|Bandung Institute of Technology|ITB
+加查马达大学|Universitas Gadjah Mada|Gadjah Mada University|UGM|加札马达大学
+泗水理工学院|Institut Teknologi Sepuluh Nopember
+菲律宾大学迪利曼分校|University of the Philippines Diliman|UP Diliman
+*马尼拉雅典耀大学|Ateneo de Manila University|ADMU
+*德拉萨大学（菲律宾）|De La Salle University|DLSU
+越南河内国家大学|Vietnam National University Hanoi|河内国家大学|VNU Hanoi
+越南胡志明市国家大学|Vietnam National University Ho Chi Minh City|胡志明市国家大学|VNU-HCM
+河内理工大学|Hanoi University of Science and Technology|河内百科大学
+文莱达鲁萨兰大学|Universiti Brunei Darussalam|UBD|文莱大学
+圣安德鲁斯大学|University of St Andrews|圣安德鲁大学
+巴斯大学|University of Bath
+兰卡斯特大学|Lancaster University
+拉夫堡大学|Loughborough University
+萨里大学|University of Surrey
+萨塞克斯大学|University of Sussex
+雷丁大学|University of Reading
+皇家艺术学院（英国）|Royal College of Art|英国皇家艺术学院|RCA London
+伦敦艺术大学|University of the Arts London|UAL|伦艺
+曼海姆大学|University of Mannheim
+弗赖堡大学|University of Freiburg|弗莱堡大学
+蒂宾根大学|University of Tübingen|University of Tuebingen|图宾根大学
+哥廷根大学|University of Göttingen|University of Goettingen
+汉堡大学|University of Hamburg|Universität Hamburg
+科隆大学|University of Cologne
+法兰克福歌德大学|Goethe University Frankfurt|法兰克福大学
+巴黎高等师范学院|École normale supérieure de Paris|ENS Paris|巴黎高师
+巴黎综合理工学院|École Polytechnique|Ecole Polytechnique|巴黎综合理工大学
+*巴黎高等商学院|HEC Paris|巴黎高商
+*欧洲工商管理学院|INSEAD
+*埃塞克高等商学院|ESSEC Business School|ESSEC
+埃因霍温理工大学|Eindhoven University of Technology|TU/e
+特文特大学|University of Twente
+马斯特里赫特大学|Maastricht University|马斯特里希特大学
+蒂尔堡大学|Tilburg University
+拉德堡德大学|Radboud University|内梅亨大学
+安特卫普大学|University of Antwerp
+洛桑大学|University of Lausanne
+伯尔尼大学|University of Bern
+圣加仑大学|University of St Gallen|HSG
+博洛尼亚大学|University of Bologna|Università di Bologna|UNIBO
+罗马第一大学|Sapienza University of Rome|罗马智慧大学|Sapienza
+帕多瓦大学|University of Padua|University of Padova
+米兰大学|University of Milan
+都灵理工大学|Politecnico di Torino|PoliTO
+*博科尼大学|Bocconi University|博柯尼大学
+马德里康普顿斯大学|Complutense University of Madrid|康普顿斯大学
+马德里自治大学|Autonomous University of Madrid
+巴塞罗那自治大学|Autonomous University of Barcelona|Universitat Autònoma de Barcelona
+庞培法布拉大学|Pompeu Fabra University
+里斯本大学|University of Lisbon
+波尔图大学|University of Porto
+赫尔辛基大学|University of Helsinki
+阿尔托大学|Aalto University
+斯德哥尔摩大学|Stockholm University
+哥德堡大学|University of Gothenburg
+丹麦技术大学|Technical University of Denmark|丹麦科技大学|DTU
+挪威科技大学|Norwegian University of Science and Technology|NTNU Norway
+卑尔根大学|University of Bergen
+维也纳工业大学|TU Wien|Vienna University of Technology
+布拉格查理大学|Charles University|查理大学
+华沙大学|University of Warsaw
+雅盖隆大学|Jagiellonian University
+塔尔图大学|University of Tartu
+莫斯科国立大学|Lomonosov Moscow State University|莫斯科大学|莫大|Moscow State University
+圣彼得堡国立大学|Saint Petersburg State University|圣彼得堡大学`.split('\n')){
+ const [name,en,...aliases]=line.replace(/^\*/,'').split('|')
+ overseas.push([name,en,line.startsWith('*')?'私立':'公立'])
+ for(const alias of aliases)regionalAliases.push([alias,name])
+}
+
+// Carnegie 2025 与加拿大 U15。已在其他名单中的院校共用一条记录。
+const additions=[
+["阿比林基督大学", "Abilene Christian University", "私立", "研究型二类（R2）"],
+["美国空军技术学院工程与管理研究生院", "Air Force Institute of Technology-Graduate School of Engineering & Management", "公立", "研究型二类（R2）"],
+["阿尔伯特·爱因斯坦医学院", "Albert Einstein College of Medicine", "私立", "研究型二类（R2）"],
+["阿巴拉契亚州立大学", "Appalachian State University", "公立", "研究型二类（R2）"],
+["阿肯色州立大学", "Arkansas State University", "公立", "研究型二类（R2）"],
+["奥古斯塔大学", "Augusta University", "公立", "研究型二类（R2）"],
+["阿苏萨太平洋大学", "Azusa Pacific University", "私立", "研究型二类（R2）"],
+["鲍尔州立大学", "Ball State University", "公立", "研究型二类（R2）"],
+["博伊西州立大学", "Boise State University", "公立", "研究型二类（R2）"],
+["鲍灵格林州立大学", "Bowling Green State University-Main Campus", "公立", "研究型二类（R2）"],
+["加州州立理工大学波莫纳分校", "California State Polytechnic University-Pomona", "公立", "研究型二类（R2）"],
+["加州州立大学弗雷斯诺分校", "California State University-Fresno", "公立", "研究型二类（R2）"],
+["加州州立大学富勒顿分校", "California State University-Fullerton", "公立", "研究型二类（R2）"],
+["加州州立大学长滩分校", "California State University-Long Beach", "公立", "研究型二类（R2）"],
+["加州州立大学洛杉矶分校", "California State University-Los Angeles", "公立", "研究型二类（R2）"],
+["加州州立大学萨克拉门托分校", "California State University-Sacramento", "公立", "研究型二类（R2）"],
+["中密歇根大学", "Central Michigan University", "公立", "研究型二类（R2）"],
+["查普曼大学", "Chapman University", "私立", "研究型二类（R2）"],
+["克莱蒙特研究生大学", "Claremont Graduate University", "私立", "研究型二类（R2）"],
+["克拉克亚特兰大大学", "Clark Atlanta University", "私立", "研究型二类（R2）"],
+["克拉克大学", "Clark University", "私立", "研究型二类（R2）"],
+["克拉克森大学", "Clarkson University", "私立", "研究型二类（R2）"],
+["克利夫兰州立大学", "Cleveland State University", "公立", "研究型二类（R2）"],
+["克雷顿大学", "Creighton University", "私立", "研究型二类（R2）"],
+["纽约市立大学城市学院", "CUNY City College", "公立", "研究型二类（R2）"],
+["纽约市立大学亨特学院", "CUNY Hunter College", "公立", "研究型二类（R2）"],
+["特拉华州立大学", "Delaware State University", "公立", "研究型二类（R2）"],
+["德保罗大学", "DePaul University", "私立", "研究型二类（R2）"],
+["杜肯大学", "Duquesne University", "私立", "研究型二类（R2）"],
+["东田纳西州立大学", "East Tennessee State University", "公立", "研究型二类（R2）"],
+["东得克萨斯农工大学", "East Texas A & M University", "公立", "研究型二类（R2）"],
+["东密歇根大学", "Eastern Michigan University", "公立", "研究型二类（R2）"],
+["东弗吉尼亚医学院", "Eastern Virginia Medical School", "公立", "研究型二类（R2）"],
+["安柏瑞德航空航天大学代托纳比奇分校", "Embry-Riddle Aeronautical University-Daytona Beach", "私立", "研究型二类（R2）"],
+["佛罗里达农工大学", "Florida Agricultural and Mechanical University", "公立", "研究型二类（R2）"],
+["佛罗里达理工学院", "Florida Institute of Technology", "私立", "研究型二类（R2）"],
+["福特汉姆大学", "Fordham University", "私立", "研究型二类（R2）"],
+["佐治亚南方大学", "Georgia Southern University", "公立", "研究型二类（R2）"],
+["汉普顿大学", "Hampton University", "私立", "研究型二类（R2）"],
+["霍夫斯特拉大学", "Hofstra University", "私立", "研究型二类（R2）"],
+["西奈山医学院", "Icahn School of Medicine at Mount Sinai", "私立", "研究型二类（R2）"],
+["爱达荷州立大学", "Idaho State University", "公立", "研究型二类（R2）"],
+["伊利诺伊理工学院", "Illinois Institute of Technology", "私立", "研究型二类（R2）"],
+["伊利诺伊州立大学", "Illinois State University", "公立", "研究型二类（R2）"],
+["宾夕法尼亚印第安纳大学", "Indiana University of Pennsylvania-Main Campus", "公立", "研究型二类（R2）"],
+["杰克逊州立大学", "Jackson State University", "公立", "研究型二类（R2）"],
+["詹姆斯麦迪逊大学", "James Madison University", "公立", "研究型二类（R2）"],
+["肯恩大学", "Kean University", "公立", "研究型二类（R2）"],
+["肯尼索州立大学", "Kennesaw State University", "公立", "研究型二类（R2）"],
+["拉马尔大学", "Lamar University", "公立", "研究型二类（R2）"],
+["洛马琳达大学", "Loma Linda University", "私立", "研究型二类（R2）"],
+["长岛大学", "Long Island University", "私立", "研究型二类（R2）"],
+["路易斯安那州立大学新奥尔良健康科学中心", "Louisiana State University Health Sciences Center-New Orleans", "公立", "研究型二类（R2）"],
+["路易斯安那理工大学", "Louisiana Tech University", "公立", "研究型二类（R2）"],
+["洛约拉马利蒙特大学", "Loyola Marymount University", "私立", "研究型二类（R2）"],
+["马凯特大学", "Marquette University", "私立", "研究型二类（R2）"],
+["马歇尔大学", "Marshall University", "公立", "研究型二类（R2）"],
+["威斯康星医学院", "Medical College of Wisconsin", "私立", "研究型二类（R2）"],
+["默瑟大学", "Mercer University", "私立", "研究型二类（R2）"],
+["迈阿密大学（俄亥俄州）", "Miami University-Oxford", "公立", "研究型二类（R2）"],
+["中田纳西州立大学", "Middle Tennessee State University", "公立", "研究型二类（R2）"],
+["蒙特克莱尔州立大学", "Montclair State University", "公立", "研究型二类（R2）"],
+["摩根州立大学", "Morgan State University", "公立", "研究型二类（R2）"],
+["北卡罗来纳农工州立大学", "North Carolina A & T State University", "公立", "研究型二类（R2）"],
+["北伊利诺伊大学", "Northern Illinois University", "公立", "研究型二类（R2）"],
+["奥克兰大学（美国）", "Oakland University", "公立", "研究型二类（R2）"],
+["俄克拉荷马州立大学健康科学中心", "Oklahoma State University Center for Health Sciences", "公立", "研究型二类（R2）"],
+["俄勒冈健康与科学大学", "Oregon Health & Science University", "公立", "研究型二类（R2）"],
+["佩珀代因大学", "Pepperdine University", "私立", "研究型二类（R2）"],
+["波特兰州立大学", "Portland State University", "公立", "研究型二类（R2）"],
+["普雷里维尤农工大学", "Prairie View A & M University", "公立", "研究型二类（R2）"],
+["罗切斯特理工学院", "Rochester Institute of Technology", "私立", "研究型二类（R2）"],
+["罗文大学", "Rowan University", "公立", "研究型二类（R2）"],
+["拉什大学", "Rush University", "私立", "研究型二类（R2）"],
+["罗格斯大学卡姆登分校", "Rutgers University-Camden", "公立", "研究型二类（R2）"],
+["罗格斯大学纽瓦克分校", "Rutgers University-Newark", "公立", "研究型二类（R2）"],
+["圣约瑟夫大学", "Saint Joseph's University", "私立", "研究型二类（R2）"],
+["萨姆休斯敦州立大学", "Sam Houston State University", "公立", "研究型二类（R2）"],
+["旧金山州立大学", "San Francisco State University", "公立", "研究型二类（R2）"],
+["圣何塞州立大学", "San Jose State University", "公立", "研究型二类（R2）"],
+["西顿霍尔大学", "Seton Hall University", "私立", "研究型二类（R2）"],
+["南卡罗来纳州立大学", "South Carolina State University", "公立", "研究型二类（R2）"],
+["南达科他州立大学", "South Dakota State University", "公立", "研究型二类（R2）"],
+["南康涅狄格州立大学", "Southern Connecticut State University", "公立", "研究型二类（R2）"],
+["南方大学与农工学院", "Southern University and A & M College", "公立", "研究型二类（R2）"],
+["斯蒂文斯理工学院", "Stevens Institute of Technology", "私立", "研究型二类（R2）"],
+["纽约州立大学环境科学与林业学院", "SUNY College of Environmental Science and Forestry", "公立", "研究型二类（R2）"],
+["塔尔顿州立大学", "Tarleton State University", "公立", "研究型二类（R2）"],
+["哥伦比亚大学师范学院", "Teachers College at Columbia University", "私立", "研究型二类（R2）"],
+["田纳西州立大学", "Tennessee State University", "公立", "研究型二类（R2）"],
+["田纳西理工大学", "Tennessee Technological University", "公立", "研究型二类（R2）"],
+["得克萨斯农工大学科珀斯克里斯蒂分校", "Texas A & M University-Corpus Christi", "公立", "研究型二类（R2）"],
+["得克萨斯农工大学金斯维尔分校", "Texas A & M University-Kingsville", "公立", "研究型二类（R2）"],
+["得克萨斯基督教大学", "Texas Christian University", "私立", "研究型二类（R2）"],
+["得克萨斯南方大学", "Texas Southern University", "公立", "研究型二类（R2）"],
+["得克萨斯州立大学", "Texas State University", "公立", "研究型二类（R2）"],
+["得克萨斯理工大学健康科学中心", "Texas Tech University Health Sciences Center", "公立", "研究型二类（R2）"],
+["得克萨斯女子大学", "Texas Woman's University", "公立", "研究型二类（R2）"],
+["新学院", "The New School", "私立", "研究型二类（R2）"],
+["洛克菲勒大学", "The Rockefeller University", "私立", "研究型二类（R2）"],
+["得克萨斯大学泰勒分校", "The University of Texas at Tyler", "公立", "研究型二类（R2）"],
+["得克萨斯大学加尔维斯顿医学分部", "The University of Texas Medical Branch at Galveston", "公立", "研究型二类（R2）"],
+["得克萨斯大学里奥格兰德河谷分校", "The University of Texas Rio Grande Valley", "公立", "研究型二类（R2）"],
+["托马斯杰斐逊大学", "Thomas Jefferson University", "私立", "研究型二类（R2）"],
+["阿克伦大学", "University of Akron Main Campus", "公立", "研究型二类（R2）"],
+["阿拉巴马大学亨茨维尔分校", "University of Alabama in Huntsville", "公立", "研究型二类（R2）"],
+["阿拉斯加大学费尔班克斯分校", "University of Alaska Fairbanks", "公立", "研究型二类（R2）"],
+["阿肯色大学小石城分校", "University of Arkansas at Little Rock", "公立", "研究型二类（R2）"],
+["阿肯色医科大学", "University of Arkansas for Medical Sciences", "公立", "研究型二类（R2）"],
+["科罗拉多大学科罗拉多斯普林斯分校", "University of Colorado Colorado Springs", "公立", "研究型二类（R2）"],
+["马萨诸塞大学陈氏医学院", "University of Massachusetts Chan Medical School", "公立", "研究型二类（R2）"],
+["马萨诸塞大学达特茅斯分校", "University of Massachusetts-Dartmouth", "公立", "研究型二类（R2）"],
+["密歇根大学迪尔伯恩分校", "University of Michigan-Dearborn", "公立", "研究型二类（R2）"],
+["密苏里大学圣路易斯分校", "University of Missouri-St Louis", "公立", "研究型二类（R2）"],
+["内布拉斯加大学奥马哈分校", "University of Nebraska at Omaha", "公立", "研究型二类（R2）"],
+["新英格兰大学（美国）", "University of New England", "私立", "研究型二类（R2）"],
+["新奥尔良大学", "University of New Orleans", "公立", "研究型二类（R2）"],
+["北卡罗来纳大学格林斯伯勒分校", "University of North Carolina at Greensboro", "公立", "研究型二类（R2）"],
+["北卡罗来纳大学威尔明顿分校", "University of North Carolina Wilmington", "公立", "研究型二类（R2）"],
+["北佛罗里达大学", "University of North Florida", "公立", "研究型二类（R2）"],
+["北科罗拉多大学", "University of Northern Colorado", "公立", "研究型二类（R2）"],
+["俄克拉荷马大学健康科学中心", "University of Oklahoma-Health Sciences Center", "公立", "研究型二类（R2）"],
+["波多黎各大学马亚圭斯分校", "University of Puerto Rico-Mayaguez", "公立", "研究型二类（R2）"],
+["波多黎各大学里奥彼德拉斯分校", "University of Puerto Rico-Rio Piedras", "公立", "研究型二类（R2）"],
+["圣迭戈大学", "University of San Diego", "私立", "研究型二类（R2）"],
+["旧金山大学", "University of San Francisco", "私立", "研究型二类（R2）"],
+["南阿拉巴马大学", "University of South Alabama", "公立", "研究型二类（R2）"],
+["南达科他大学", "University of South Dakota", "公立", "研究型二类（R2）"],
+["塔尔萨大学", "University of Tulsa", "私立", "研究型二类（R2）"],
+["西佛罗里达大学", "University of West Florida", "公立", "研究型二类（R2）"],
+["纽约州立大学上州医科大学", "Upstate Medical University", "公立", "研究型二类（R2）"],
+["维拉诺瓦大学", "Villanova University", "私立", "研究型二类（R2）"],
+["弗吉尼亚州立大学", "Virginia State University", "公立", "研究型二类（R2）"],
+["维克森林大学", "Wake Forest University", "私立", "研究型二类（R2）"],
+["宾夕法尼亚西切斯特大学", "West Chester University of Pennsylvania", "公立", "研究型二类（R2）"],
+["西密歇根大学", "Western Michigan University", "公立", "研究型二类（R2）"],
+["威奇托州立大学", "Wichita State University", "公立", "研究型二类（R2）"],
+["莱特州立大学", "Wright State University-Main Campus", "公立", "研究型二类（R2）"],
+["叶史瓦大学", "Yeshiva University", "私立", "研究型二类（R2）"],
+["阿尔伯塔大学", "University of Alberta", "公立", "加拿大U15"],
+["英属哥伦比亚大学", "University of British Columbia", "公立", "加拿大U15"],
+["卡尔加里大学", "University of Calgary", "公立", "加拿大U15"],
+["达尔豪斯大学", "Dalhousie University", "公立", "加拿大U15"],
+["拉瓦尔大学", "Université Laval", "公立", "加拿大U15"],
+["曼尼托巴大学", "University of Manitoba", "公立", "加拿大U15"],
+["麦吉尔大学", "McGill University", "公立", "加拿大U15"],
+["麦克马斯特大学", "McMaster University", "公立", "加拿大U15"],
+["蒙特利尔大学", "Université de Montréal", "公立", "加拿大U15"],
+["渥太华大学", "University of Ottawa", "公立", "加拿大U15"],
+["女王大学（加拿大）", "Queen's University", "公立", "加拿大U15"],
+["萨斯喀彻温大学", "University of Saskatchewan", "公立", "加拿大U15"],
+["多伦多大学", "University of Toronto", "公立", "加拿大U15"],
+["滑铁卢大学", "University of Waterloo", "公立", "加拿大U15"],
+["韦仕敦大学", "Western University", "公立", "加拿大U15"]
+]
+const existingSchools=new Map(overseas.map(row=>[row[0],row]))
+for(const [name,en,type,label] of additions){
+ const row=existingSchools.get(name)
+ if(row){
+   row.push(label)
+   if(row[1]!==en)regionalAliases.push([en,name])
+ }else overseas.push([name,en,type,label])
+}

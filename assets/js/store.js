@@ -1,4 +1,4 @@
-import {legacyLevels} from './seed.js'
+import {documentsForExam,domainsOf,resolveOldTranslation,legacyLevels,gradedTemplate} from './seed.js'
 import {addYears as shiftYears,parseDate as parseDay} from './utils.js'
 function reconcileResults(state){
  const docs=state.certificates
@@ -75,6 +75,10 @@ function syncResult(s,c,input){
  Object.assign(c,recordData(input))
  for(const key of ['subjects','rank','scoreSource','examScore','examDate','firstOn'])if(input[key]!==undefined)c[key]=input[key]
  const tpl=TEMPLATE_MAP[c.templateId];
+ if(input.outcomeExamId){
+   const source=s.exams.find(e=>e.id===input.outcomeExamId)
+   if(source&&documentsForExam(TEMPLATE_MAP[source.templateId]).includes(tpl))c.outcomeExamId=source.id
+ }
  if((tpl?.choices||tpl?.selectPapers)&&input.subjects?.length)c.level=input.subjects.map(x=>x.name).join(' · ')
  if(tpl?.monthly&&pays(c)&&c.feeNext===undefined)c.feeNext=duesDate(c,tpl,toISODate(new Date()))
  if(!tpl||tpl.examOnly||tpl.documentOnly||input.examScore===undefined)return;
@@ -165,10 +169,25 @@ function migrate(raw) {
       const grade=c.name?.match(/(?:DELF|DALF) ([ABC][12])/i)?.[1]
       if(grade)c[state.exams.includes(c)?'languageLevel':'level']=grade
     }
+    const replacement=c.templateId==='sports-instructor'?TEMPLATE_MAP['social-sports-instructor']:
+      resolveOldTranslation(c.templateId,[c.level,c.name,c.languageLevel].join(' '))
+    if(replacement){
+      const old=TEMPLATE_MAP[c.templateId]
+      if(!c.name||c.name===old?.name||c.name===old?.examName)c.name=replacement.name
+      c.templateId=replacement.id
+      c.domainId=replacement.domainId
+    }
+    const graded=gradedTemplate(c.templateId,c.languageLevel||c.level||c.name)
+    if(graded){
+      const old=TEMPLATE_MAP[c.templateId]
+      c.templateId=graded.id
+      if(!c.name||c.name===old.name||c.name===old.examName)c.name=graded.name
+    }
     if(c.templateId==='fund-qual'&&c.subjects)for(const r of c.subjects){
       if(r.name==='选考科目'&&!r.score)r.name=TEMPLATE_MAP[c.templateId].choices[c.level?.includes('科目三')?2:1]
     }
     const currentTemplate=TEMPLATE_MAP[c.templateId]
+    if(currentTemplate?.previousDocumentName&&c.name===currentTemplate.previousDocumentName&&state.certificates.includes(c))c.name=currentTemplate.name
     if(currentTemplate?.previousTitle&&currentTemplate.previousTitle===c.name)c.name=currentTemplate.name
     if(c.templateId==='food-safety-auditor'){
       c.domainId='quality'
@@ -255,7 +274,7 @@ function migrate(raw) {
   }
   // v1 → v2：档案里补上出生日期 / 学历 / 工作经历
   state.profile = {
-    birthDate: '',
+    birthDate: '',residenceProvince:'',
     gender: '',
     educations: [],
     works: [],
@@ -477,7 +496,7 @@ class Store {
       for(const record of records){
         const {id,issuedOn,number,level,instructorOn,renewalStage,attachments,educationId,nationalityRule,expiresOn,visaTerm,stayDays}=record;
         const tpl=TEMPLATE_MAP[id];
-        if(!tpl || !s.profile.domains.includes(tpl.domainId))continue;
+        if(!tpl || !domainsOf(tpl).some(d=>s.profile.domains.includes(d)))continue;
         if(record.educationId&&s.certificates.some(c=>c.educationId===record.educationId&&c.templateId===id))continue;
         if(tpl.examOnly){
           const done=number.trim() || (issuedOn && issuedOn<toISODate(new Date()));
@@ -514,7 +533,7 @@ class Store {
   addCertificate(input, templateId = null) {
     const tpl = templateId ? TEMPLATE_MAP[templateId] : null;
     if(TEMPLATE_MAP[templateId||input.templateId]?.examOnly)throw Error('考试请在考试追踪中登记');
-    const cert = makeCertificate(tpl || { id: input.templateId, ...input }, input);
+    const cert = makeCertificate(tpl || { id: input.templateId, ...input }, {province:this.state.profile.residenceProvince||'',...input});
     this.apply((s) => {
       cert.nationalityRule=input.nationalityRule||'';
       if(cert.nationalityRule)syncClock(cert,s.profile.birthDate);
@@ -544,6 +563,8 @@ class Store {
       const clockChanged='nationalityRule' in patch&&cert.nationalityRule!==patch.nationalityRule;
       const {examScore,examDate,...fields}=patch;
       if('templateId' in fields&&fields.templateId!==cert.templateId){
+        if(TEMPLATE_MAP[fields.templateId]?.examOnly)throw Error('考试请在考试追踪中登记')
+        delete cert.outcomeExamId
         for(const e of s.exams)if(e.resultCertId===cert.id){
           delete e.resultCertId;if(e.linkedCertId===cert.id)e.linkedCertId=null
         }
@@ -566,6 +587,7 @@ class Store {
     this.apply(s=>{
       if(op==='delete'){
         s[kind]=s[kind].filter(x=>!set.has(x.id));
+        if(kind==='exams')for(const c of s.certificates)if(set.has(c.outcomeExamId))delete c.outcomeExamId
         if(kind==='certificates')for(const x of s.exams){if(set.has(x.linkedCertId))x.linkedCertId=null;if(set.has(x.resultCertId))delete x.resultCertId}
       }else for(const c of s.certificates)if(set.has(c.id)){c.archived=op==='archive';delete c.educationArchived}
     },kind+'/bulk-'+op)
@@ -736,6 +758,7 @@ class Store {
   deleteExam(id) {
     this.apply((s) => {
       s.exams = s.exams.filter((e) => e.id !== id);
+      for(const c of s.certificates)if(c.outcomeExamId===id)delete c.outcomeExamId
     }, 'exam/delete');
   }
 
@@ -987,7 +1010,7 @@ export const selectors = {
   certById: (s, id) => s.certificates.find((c) => c.id === id) || null,
   examById: (s, id) => s.exams.find((e) => e.id === id) || null,
   trackedDomains: (s) => s.profile.domains.map((id) => DOMAIN_MAP[id]).filter(Boolean),
-  certsByDomain: (s, domainId) => s.certificates.filter((c) => c.domainId === domainId),
-  templatesFor: (templates, domainId) => templates.filter((t) => t.domainId === domainId),
+  certsByDomain: (s, domainId) => s.certificates.filter((c) => domainsOf(c).includes(domainId)),
+  templatesFor: (templates, domainId) => templates.filter((t) => domainsOf(t).includes(domainId)),
 };
 

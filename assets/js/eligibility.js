@@ -475,6 +475,57 @@ function routed(t,p,now){
 export function checkEligibility(tpl, profile, asOf = today()) {
   if(tpl?.id&&!tpl.examOnly&&profile?.certificates?.some(c=>!c.archived&&!c.pendingExam&&c.templateId===tpl.id))
     return {state:'owned',summary:'已登记此证件',checks:[],variants:[],variant:null,note:tpl.requires?.note||''}
+  if(tpl?.catti){
+    const {code,mode,n}=tpl.catti
+    const ids=['catti-'+code+'-'+(mode==='口译'?'i':'w')+'2']
+    if(code==='en'&&mode==='口译')ids.push('catti-en-si2')
+    const prior=profile?.certificates?.find(c=>!c.archived&&!c.pendingExam&&ids.includes(c.templateId))
+    const state=n===1&&!prior?'warn':'ok'
+    const summary=n!==1?'可直接报考':prior?'已登记对应二级资格':'需核对二级资格或翻译专业职务'
+    const note=tpl.requires.note
+    return {state,summary,checks:[{key:'catti',label:'翻译资格',state,need:note,have:n===1?(prior?.name||summary):'无前置证书要求',detail:summary}],variants:[],variant:null,note}
+  }
+  if(tpl?.majorTest){
+    const {language,level,code}=tpl.majorTest
+    const now=asOf instanceof Date?asOf:parseDate(asOf)||today()
+    const need=tpl.requires.note, records=profile?.educations||[]
+    const finish=(state,have,summary)=>({state,summary,checks:[{key:'major',label:'专业与学籍',state,need,have,detail:summary}],variants:[],variant:null,note:need})
+    const list=records.filter(e=>e.level==='bachelor')
+    if(!list.length)return finish(records.length?'fail':'unknown','未登记本科经历','需核对对应语种本科学籍')
+    const options=list.map(e=>{
+      const name=(e.major||'').trim().replace(/专业$/,'').replace(/[（(].*$/,'')
+      const have=(e.major||'未填专业')+' · 本科'
+      if(!name)return finish('unknown',have,'请补填本科专业')
+      if(name!==language&&!(code==='ko'&&name==='韩语')){
+        if(code==='en'&&['商务英语','翻译','英语教育'].includes(name))return finish('warn',have,'需核对英语方向与本校报考范围')
+        return finish('fail',have,'本科专业不匹配')
+      }
+      if(e.fullTime===false)return finish('fail',have,'普通全日制在校生通道不适用')
+      const start=parseDate(e.startOn),end=parseDate(e.graduateOn)
+      const graduated=end&&end<now
+      if(start&&start>now)return finish('fail',have,'尚未入学')
+      if(code==='ko'&&level===8){
+        if(graduated&&end.getFullYear()!==now.getFullYear())return finish('fail',have,'已超过应届毕业年度')
+        const passed=profile?.certificates?.some(c=>c.templateId==='major-ko-4'&&!c.pendingExam)||profile?.exams?.some(x=>x.templateId==='major-ko-4'&&x.status==='passed')
+        if(!passed)return finish('warn',have,'须核实朝鲜语专业四级合格记录')
+        if(!start||!end||!e.fullTime)return finish('unknown',have,'请核实全日制学籍和应届身份')
+        return finish('ok',have,'已登记专业四级，符合在校或应届初筛')
+      }
+      if(graduated){
+        if(code==='en'&&level===8&&now.getFullYear()===end.getFullYear()+1&&now.getMonth()>2)return finish('fail',have+' · 已毕业','通常已过次年专八补考场次，请核对当年实际考期')
+        if(level===8&&now.getFullYear()<=end.getFullYear()+1)return finish('warn',have+' · 已毕业','常规初考不适用，须核实上届正考记录及补考资格')
+        return finish('fail',have+' · 已毕业','不符合常规在校初考条件')
+      }
+      if(!start||!end)return finish('unknown',have,'补填入学、预计毕业日期以判断年级')
+      const grade=now.getFullYear()-start.getFullYear()+(now.getMonth()>=8?1:0)
+      const expected=level===4?2:4
+      const current=have+' · 推算'+grade+'年级'
+      if(grade===expected+1||code==='ar'&&level===4&&grade===4)return finish('warn',current,'核实上次正考和补考资格')
+      if(grade!==expected)return finish('fail',current,'未满足常规初考年级要求')
+      return finish(e.fullTime?'ok':'unknown',current,e.fullTime?'符合常规初考初筛，须由学校确认学籍':'需核实全日制学籍')
+    })
+    return options.sort((a,b)=>['ok','warn','unknown','fail'].indexOf(a.state)-['ok','warn','unknown','fail'].indexOf(b.state))[0]
+  }
   if(tpl?.id==='zhuanshengben-record'){
     const records=profile?.educations||[],level=highestLevel(profile||{})
     const associate=records.some(e=>e.level==='associate')

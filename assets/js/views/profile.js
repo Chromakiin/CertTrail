@@ -1,4 +1,5 @@
-import {TEMPLATE_MAP} from '../seed.js'
+import {provinceOptions} from '../forecast.js'
+import {TEMPLATE_MAP,domainsOf} from '../seed.js'
 import {scores,readScores,detailScores} from '../results.js'
 import {nationalityFields,readCitizenship} from '../nationality.js';
 import {adjacent,eduExtras,partTime,jobFields,refreshEdu,jobStart} from '../history.js';
@@ -273,8 +274,9 @@ function eligibilityPanel(profile) {
     .sort((a,b)=>CHECK_STATE[a.r.state].order-CHECK_STATE[b.r.state].order);
 
   const interest=new Set(profile.domains||[])
+  const owner=t=>domainsOf(t).find(d=>interest.has(d))||t.domainId
   const sections=DOMAINS.map(domain=>{
-    const items=attention.filter(x=>x.t.domainId===domain.id)
+    const items=attention.filter(x=>owner(x.t)===domain.id)
     if(!items.length)return null
     return {primary:interest.has(domain.id),html:`<details class="check-group" data-check-section="${h(domain.id)}">
       <summary>${h(domain.name)}<small data-check-count>${items.length} 项</small></summary>
@@ -337,6 +339,7 @@ export function render(ctx) {
         <label class="field"><span class="field__label">出生日期</span>
           <input class="input input--sm" type="date" data-act="set-birth" value="${h(profile.birthDate || '')}">
         </label></div>
+        <label class="field"><span class="field__label">常住地（省级） · 新增考试默认使用</span><select class="select" data-residence>${provinceOptions(profile.residenceProvince)}</select></label>
         ${nationalityFields(profile)}
       </div>
     </div>
@@ -478,6 +481,7 @@ export function mount({ root, store: s, render: rerender }) {
   });
 
   root.addEventListener('change', (e) => {
+    if(e.target.matches('[data-residence]')){store.updateProfile({residenceProvince:e.target.value});return}
     if(e.target.closest('[data-act="profile-name"]')){store.updateProfile({name:e.target.value.trim()});return}
     if(e.target.matches('[data-cit]')){store.updateProfile(readCitizenship(root));return}
     const birth = e.target.closest('[data-act="set-birth"]');

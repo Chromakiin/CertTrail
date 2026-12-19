@@ -77,11 +77,11 @@ export function donutChart(slices, opts = {}) {
     for (const s of slices) {
       if (!s.value) continue;
       const sweep = (s.value / total) * TAU;
-      const start = angle + gap / 2;
-      const end = angle + sweep - gap / 2;
+      const start = angle + Math.min(gap,sweep/3) / 2;
+      const end = angle + sweep - Math.min(gap,sweep/3) / 2;
       if (end > start) {
         paths.push(
-          `<path d="${arcPath(cx, cy, rOuter, rInner, start, end)}" fill="${esc(s.color)}" class="donut__slice">` +
+          `<path d="${arcPath(cx, cy, rOuter, rInner, start, end)}" fill="${esc(s.color)}" class="donut__slice" data-count="${s.value}">` +
           `<title>${esc(s.label)}：${s.value} 张</title></path>`
         );
       }

@@ -30,7 +30,7 @@ const paths=[
  ['goethe','留学','德国职业培训签证','通常核对 B1，另核培训单位或预备课程证明。'],
  ['goethe','工作','德国机会卡（求职）','核对计分途径的语言证明要求及学历认可情况。']
 ]
-export function visaPaths(id){return paths.filter(p=>p[0].split(' ').includes(id))}
+export function visaPaths(id){id=TEMPLATE_MAP[id]?.languageBase||id;return paths.filter(p=>p[0].split(' ').includes(id))}
 export function visaPanel(source,state,exam=false){
  const tpl=TEMPLATE_MAP[source.templateId]
  if(tpl?.domainId!=='language'||exam&&['cancelled','failed'].includes(source.status))return ''

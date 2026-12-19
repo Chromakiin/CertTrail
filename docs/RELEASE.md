@@ -2,6 +2,11 @@
 
 [正式版下载](https://github.com/Chromakiin/CertTrail/releases/latest) · [许可](../LICENSE) · [第三方声明](../THIRD_PARTY_NOTICES.md) · [安全政策](../SECURITY.md)
 
+## 1.30.0 · 本地准备中
+
+- 考试目录支持按报考条件筛选，显示已通过和已加入计划的考试。
+- 在个人档案中选择常住地，新增计划时可单独调整报考地区。按往年推算的日期标为预计。
+
 ## 1.25.0 · 把重要日子放到一条线上
 
 - 报名、缴费、考试、续期各有颜色，维护计划可从半年看到十年。
@@ -93,7 +98,7 @@
 
 [审计署资格规定](https://www.audit.gov.cn/n8/n29/c10257366/content.html) · [审计报名与工作经历口径](https://hrss.sz.gov.cn/szksy/ztzl/zyjsks/zyjskslb/sjzy/zxksxx_89406/content/post_12772223.html) · [初中级经济](https://rsj.sh.gov.cn/tkwap_17826/20260713/t0035_1442327.html) · [中级注册安全工程师](https://hrss.sz.gov.cn/szksy/zwgk/bmxx/content/post_12926035.html) · [社会工作者](https://rsj.beijing.gov.cn/ywsite/bjpta/zcwj/2026zc/202603/P020260304407643586892.pdf) · [一级消防工程师参考条件](https://www.jinan.gov.cn/col/col118356/art/2026/art_16395849fc9140d5b16d0eab0f4e1d9a.html) · [大学英语四六级](https://vr.cpu.edu.cn/b8/ba/c851a243898/page.htm) · [计算机软件资格](https://hrss.sz.gov.cn/szksy/ztzl/zyjsks/zyjskslb/rsjrj/zxksxx_89388/content/post_12694118.html) · [注册会计师](https://czj.gz.gov.cn/attachment/8/8009/8009835/10780706.pdf)
 
-**更新与隐私**　升级前逐个备份档案。Android 直接安装同签名 APK，勿卸载旧版。Windows 关闭旧程序后使用新 EXE。网页与 PWA 刷新后重新打开。仅网页端手动检查更新时查询 GitHub 公共发布信息。离线版请在外部浏览器查看版本号并在设置中比对。
+**更新与隐私**　升级前逐个备份档案。Android 直接安装同签名 APK，勿卸载旧版。Windows 关闭旧程序后使用新 EXE。网页与 PWA 刷新后重新打开。客户端启动及进入设置页自动查询 GitHub 公开版本信息，确认后下载并校验。
 
 导出时勾选口令加密，使用 AES-GCM 与 PBKDF2-SHA256。加密同时覆盖备份文件和复制 JSON。设备中的工作数据、此前导出的明文文件、日历与另存附件不受此设置保护。请单独保管口令并核对备份是否实际保存。口令遗失无法恢复。不要在公开反馈中提交个人信息或证件原件。
 

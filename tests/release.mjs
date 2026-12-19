@@ -20,9 +20,9 @@ for(const level of ['master','doctor']){
 }
 assert.deepEqual(documents({...bachelor,role:'并行 / 双学位'}),['ba-award'])
 assert.equal(CERT_TEMPLATES.filter(x=>x.fee).length,9)
-assert.equal(entryGroups('driving').length,4)
-assert.equal(entryGroups('quality').length,8)
-assert.ok(entryGroups('quality').flatMap(x=>x.templates).every(t=>t.documentOnly||t.examOnly))
+assert.equal(entryGroups('driving').length,5)
+assert.equal(entryGroups('quality').length,11)
+assert.ok(entryGroups('quality').filter(x=>x.group.id!=='metrology').flatMap(x=>x.templates).filter(t=>t.domainId==='quality').every(t=>t.documentOnly||t.examOnly))
 assert.equal(t['lab-cma-cn'].validity.years,6)
 assert.equal(t['organic-cn'].validity.years,1)
 assert.equal(t['green-cn'].validity.years,3)
@@ -49,9 +49,9 @@ for(const [lang,count] of Object.entries({ar:4,th:5,vi:6,id:7,ms:6,nl:2,sv:4,tr:
 }
 const languages=entryGroups('language')
 assert.equal(languages.filter(x=>x.group.en==='English').length,1)
-assert.equal(languages.find(x=>x.group.id==='en').templates.length,12)
-assert.deepEqual(languages.find(x=>x.group.id==='zh').templates.map(t=>t.id).sort(),['hsk','putonghua'])
-assert.equal(languages.find(x=>x.group.id==='other').templates.length,12)
+assert.equal(languages.find(x=>x.group.id==='en').templates.length,10)
+assert.deepEqual(languages.find(x=>x.group.id==='zh').templates.map(t=>t.languageBase).filter((v,i,a)=>a.indexOf(v)===i).sort(),['hsk','putonghua'])
+assert.equal(languages.find(x=>x.group.id==='other').templates.length,14)
 assert.ok(CERT_TEMPLATES.every(x=>x.tips))
 const c={...makeCertificate(t['party-ccp'],{issuedOn:'2026-06-30'}),phase:'预备党员'}
 assert.ok(maintenance(c).some(x=>x.kind==='dues'))
@@ -214,7 +214,7 @@ console.log('专业、高考、飞行执照、组织身份、协会缴费、国�
 
 import {layoutDomain,groupTrees} from '../assets/js/grove.js'
 await store.importJSON(JSON.stringify({profile:{},certificates:[{id:'legacyJA',templateId:'jlpt-n2',name:'日语 JLPT N2'}],exams:[{id:'legacyES',templateId:'dele-b1'}]}))
-assert.equal(store.state.certificates[0].templateId,'jlpt')
+assert.equal(store.state.certificates[0].templateId,'jlpt-grade-4')
 assert.equal(store.state.certificates[0].level,'N2')
 assert.equal(store.state.exams[0].languageLevel,'B1')
 const plan28=store.addExam({templateId:'fund-qual',subjects:[0,2].map(i=>({name:t['fund-qual'].choices[i],score:i?'55':'62',date:'2024-02-29'}))})
@@ -264,14 +264,14 @@ assert.doesNotMatch(xmlCV,/内部备注|不导出证号|不导出附件|身份�
 
 const branches=['acc-junior','acc-intermediate','acc-senior','cpa','tax-agent','econ-junior','econ-intermediate','econ-high'].map(id=>({id,templateId:id,domainId:'finance'}))
 const garden=groupTrees(branches,{profile:{domains:['finance','language']},exams:[]})
-assert.deepEqual(garden.map(g=>g.id),['finance','language'])
-assert.equal(garden[1].nodes.length,0)
+assert.deepEqual(garden.map(g=>g.id),['finance','workplace','language'])
+assert.equal(garden[2].nodes.length,0)
 assert.equal(garden[0].roots.length,2)
 assert.equal(garden[0].nodes.find(n=>n.id==='acc-intermediate').kids.length,3)
 assert.equal(garden[0].nodes.find(n=>n.id==='econ-high').rank,3)
 assert.equal(new Set(garden[0].nodes.map(n=>n.rank+'-'+n.x)).size,branches.length)
 
-import {rankings,mainland,overseas} from '../assets/js/schoolData.js'
+import {rankings,mainland,overseas,regionalAliases} from '../assets/js/schoolData.js'
 import {schoolInfo as lookupCollege} from '../assets/js/schools.js'
 import {exams as dueExams,milestones} from '../assets/js/reminders.js'
 import {examDaysLeft as daysUntilExam} from '../assets/js/model.js'
@@ -284,9 +284,13 @@ for(const name of new Set(rankings.flatMap(([,r])=>r))){
  assert.equal(result.name,name)
  assert.deepEqual(result.tags.filter(k=>k.includes('前100')),[rankings.find(([,r])=>r.includes(name))[0]])
 }
-for(const [label,count] of [['美国大学协会',73],['罗素集团',24],['R1研究型大学',187]])assert.equal(overseas.filter(row=>row.includes(label)).length,count)
+for(const [label,count] of [['美国大学协会',73],['罗素集团',24],['研究型一类（R1）',187],['研究型二类（R2）',139],['加拿大U15',15]])assert.equal(overseas.filter(row=>row.includes(label)).length,count)
 assert.deepEqual(lookupCollege('Harvard University').tags,['私立','QS 前100 · 2027','常春藤联盟'])
 assert.equal(lookupCollege('西北大学').tags[1],'211')
+for(const school of ['哈佛大学','耶鲁大学','普林斯顿大学','康奈尔大学','布朗大学','哥伦比亚大学','宾夕法尼亚大学','达特茅斯学院'])
+  assert.ok(lookupCollege(school).groups.includes('常春藤扩展（Ivy Plus）'),school)
+for(const school of ['MIT','Stanford University','芝加哥大学','杜克大学'])
+  assert.equal(lookupCollege(school).tags.at(-1),'常春藤扩展（Ivy Plus）',school)
 assert.ok(lookupCollege('美国西北大学').tags.includes('美国大学协会'))
 assert.ok(lookupCollege('康奈尔大学').groups.includes('赠地大学'))
 assert.equal(lookupCollege('西湖大学').type,'私立')
@@ -306,3 +310,151 @@ noticePlan.paid=true
 assert.deepEqual(dueExams({exams:[noticePlan]}).map(r=>r.kind),['exam'])
 assert.equal(milestones({...noticePlan,registerDate:'2027-05-17'}).register.date,'2027-05-17')
 assert.ok(t['cfa-exam'].examOnly&&t.cfa.documentOnly)
+
+for(const [alias,name] of regionalAliases)assert.equal(lookupCollege(alias)?.name,name,alias)
+for(const [name,en] of overseas)if(en)assert.equal(lookupCollege(en)?.name,name,en)
+assert.equal(lookupCollege('早稲田大学').type,'私立')
+assert.equal(lookupCollege('东北大学').project,985)
+assert.equal(lookupCollege('日本东北大学').name,'东北大学（日本）')
+assert.equal(lookupCollege('NTNU'),null)
+
+for(const school of ['UNSW','UniMelb','USyd','ANU','Monash','UQ','UWA','Adelaide University','The University of Adelaide'])
+ assert.ok(lookupCollege(school).tags.includes('澳洲八大'),school)
+for(const label of ['研究型一类（R1）','研究型二类（R2）','加拿大U15']){
+ for(const [name,en] of overseas.filter(row=>row.includes(label)))assert.ok(lookupCollege(en).groups.includes(label),name)
+}
+assert.ok(lookupCollege('多伦多大学').tags.includes('加拿大U15'))
+assert.ok(lookupCollege('RIT').tags.includes('研究型二类（R2）'))
+
+const majorScreen=(id,major,start,end,date)=>checkEligibility(t[id],{educations:[{level:'bachelor',fullTime:true,major,startOn:start+'-09-01',graduateOn:end+'-06-30'}]},date).state
+assert.equal(majorScreen('tem4','英语',2024,2028,'2026-06-14'),'ok')
+assert.equal(majorScreen('tem8','英语',2022,2026,'2027-03-20'),'warn')
+assert.equal(majorScreen('tem8','英语',2022,2026,'2028-03-20'),'fail')
+assert.equal(majorScreen('major-ja-8','英语',2023,2027,'2026-12-13'),'fail')
+assert.equal(majorScreen('major-ko-8','朝鲜语',2022,2026,'2026-11-28'),'warn')
+assert.equal(milestones({templateId:'tem4',targetDate:'2027-06-13'}).register.date,'2026-11-01')
+for(const tpl of CERT_TEMPLATES.filter(x=>x.majorTest)){
+ const dates=milestones({templateId:tpl.id,targetDate:'2027-'+String(tpl.exam.months[0]).padStart(2,'0')+'-15'})
+ assert.ok(dates.register.estimated&&dates.payment.estimated)
+}
+
+for(const [id,date] of [['tem4','2027-06-13'],['tem8','2027-03-20']]){
+ const win=(await import('../assets/js/model.js')).nextExamWindow(t[id],new Date(2026,11,18))
+ assert.equal(win.exact,true)
+ assert.equal(win.date.getDate(),Number(date.slice(-2)))
+}
+
+assert.equal(milestones({templateId:'dele-grade-6',targetDate:'2027-11-13'}).register.date,'2027-09-29')
+assert.equal(milestones({templateId:'dele-grade-6',targetDate:'2027-11-13'}).payment.date,'2027-09-22')
+assert.deepEqual(t['dele-grade-6'].exam.months,[5,11])
+assert.equal(t['hsk-grade-7'].exam.sessions.length,2)
+assert.equal(t['hsk-grade-5'].exam.sessions.length,11)
+assert.equal(t['topik-grade-3'].subjects.includes('写作'),true)
+assert.ok(CERT_TEMPLATES.filter(x=>x.languageBase).every(x=>x.languageGroup!=='other'&&!x.levels))
+
+assert.equal(milestones({templateId:'hsk-grade-1',targetDate:'2027-01-09',hskMode:'online'}).register.date,'2026-12-30')
+assert.equal(milestones({templateId:'hsk-grade-1',targetDate:'2027-01-09',hskMode:'paper'}).register.date,'2026-12-13')
+
+import {domainsOf,catalogFor} from '../assets/js/seed.js'
+import {summarize as domainSummary} from '../assets/js/model.js'
+assert.equal(new Set(CERT_TEMPLATES.map(x=>x.id)).size,CERT_TEMPLATES.length)
+for(const d of catalogDomains){
+ assert.ok(entryGroups(d.id).every(x=>x.group.id!=='cross'&&x.group.name&&x.group.en),d.id)
+ const grouped=entryGroups(d.id).flatMap(x=>x.templates.map(t=>t.id)).sort()
+ assert.deepEqual(grouped,catalogFor(d.id).map(t=>t.id).sort(),d.id)
+}
+const translations=languages.find(g=>g.group.id==='translation').templates
+assert.equal(translations.filter(x=>x.catti).length,55)
+assert.deepEqual(translations.filter(x=>x.catti?.si).map(x=>x.id),['catti-en-si2'])
+assert.equal(checkEligibility(t['catti-en-i1'],{certificates:[{templateId:'catti-en-si2'}]}).state,'ok')
+assert.equal(checkEligibility(t['catti-en-i1'],{certificates:[{templateId:'catti-ja-i2'}]}).state,'warn')
+assert.ok(layoutDomain([{templateId:'catti-en-si2',domainId:'language'}]).nodes.some(n=>n.id==='catti-en-i-title'))
+const interpreter=makeCertificate(t['naati-cshi'],{issuedOn:'2026-03-01'})
+assert.deepEqual(domainsOf(interpreter),['language','medical'])
+const sharedState={profile:{domains:[]},certificates:[interpreter],exams:[]}
+assert.equal(domainSummary(sharedState).total,1)
+assert.equal(domainSummary(sharedState).byDomain.length,2)
+assert.ok(groupTrees([interpreter],sharedState).every(g=>g.certs[0]===interpreter))
+assert.deepEqual(domainsOf({...interpreter,crossDomains:[]}),['language'])
+await store.importJSON(JSON.stringify({profile:{},certificates:[{id:'old',templateId:'catti3',level:'笔译 · 日语'},{id:'unclear',templateId:'catti2',level:'口译 · 英语'}]}))
+assert.equal(store.state.certificates.find(c=>c.id==='old').templateId,'catti-ja-w3')
+assert.equal(store.state.certificates.find(c=>c.id==='unclear').templateId,'catti2')
+
+store.completeOnboarding({domains:['medical'],records:[{id:'naati-cshi',number:'',issuedOn:'2026-02-01'}]})
+assert.equal(store.state.certificates.filter(c=>c.templateId==='naati-cshi').length,1)
+
+import {DOCUMENT_TEMPLATES,EXAM_TEMPLATES,documentsForExam,examsForDocument,documentsIn} from '../assets/js/seed.js'
+import {documentGroups} from '../assets/js/entry.js'
+assert.equal(DOCUMENT_TEMPLATES.length,880)
+assert.equal(EXAM_TEMPLATES.length,385)
+for(const d of catalogDomains){
+ const groups=documentGroups(d.id)
+ assert.ok(groups.every(g=>g.templates.length&&!g.templates.some(x=>x.examOnly)))
+ assert.deepEqual(groups.flatMap(g=>g.templates.map(x=>x.id)).sort(),documentsIn(d.id).map(x=>x.id).sort())
+}
+for(const e of EXAM_TEMPLATES)for(const d of documentsForExam(e)){
+ assert.ok(!d.examOnly&&examsForDocument(d).includes(e),e.id)
+}
+assert.deepEqual(documentsForExam(t['catti-en-w1']),[t['catti-en-w-title']])
+assert.deepEqual(examsForDocument(t.cfa),[t['cfa-exam']])
+assert.deepEqual(documentsForExam(t['civil-servant']),[])
+assert.ok(examsForDocument(t['bachelor-degree']).includes(t['gaokao-record']))
+assert.throws(()=>store.addCertificate({},'gaokao-record'))
+const entrance=store.addExam({templateId:'gaokao-record',status:'completed',score:'602'})
+assert.ok(!store.state.certificates.some(c=>c.templateId==='gaokao-record'))
+const diploma=store.addCertificate({outcomeExamId:entrance.id,issuedOn:'2026-06-30'},'bachelor-degree')
+await store.importJSON(store.exportJSON())
+assert.equal(store.state.certificates.find(c=>c.id===diploma.id).outcomeExamId,entrance.id)
+assert.equal(store.state.exams.find(e=>e.id===entrance.id).score,'602')
+store.deleteExam(entrance.id)
+assert.equal(store.state.certificates.find(c=>c.id===diploma.id).outcomeExamId,undefined)
+
+import {examGroups,examDetails} from '../assets/js/views/examCatalog.js'
+const directoryProfile={profile:{educations:[],works:[]},certificates:[],exams:[]}
+for(const d of catalogDomains){
+ const groups=examGroups(d.id)
+ assert.ok(groups.every(g=>g.templates.length>0))
+ assert.deepEqual(groups.flatMap(g=>g.templates.map(t=>t.id)).sort(),EXAM_TEMPLATES.filter(t=>domainsOf(t).includes(d.id)).map(t=>t.id).sort())
+}
+for(const tpl of EXAM_TEMPLATES){
+ const html=examDetails(tpl,directoryProfile)
+ for(const label of ['考试时间','报名时间','缴费时间','报考条件','考试科目','对应证件','加入考试计划'])assert.ok(html.includes(label),tpl.id+' '+label)
+ assert.doesNotMatch(html,/undefined|NaN|\[object Object\]/)
+}
+assert.match(examDetails(t['fund-qual'],directoryProfile),/私募股权投资基金基础知识/)
+assert.match(examDetails(t['civil-servant'],directoryProfile),/无直接对应证件/)
+assert.match(examDetails(t['catti-en-i1'],directoryProfile),/一级翻译职称/)
+assert.match(examDetails(t['dele-grade-6'],directoryProfile,'2027-11-13'),/2027年9月29日/)
+
+import {examStatus,renderExamCatalog} from '../assets/js/views/examCatalog.js'
+const flagged={...directoryProfile,exams:[
+ {templateId:'catti-en-w3',status:'passed'},
+ {templateId:'catti-en-w3',status:'preparing'},
+ {templateId:'catti-en-w2',status:'failed'},
+ {templateId:'tem4',status:'completed',score:'60'},
+ {templateId:'cpa',status:'cancelled'}]}
+const flags=examStatus(flagged)
+assert.deepEqual([...flags.passed],['catti-en-w3'])
+assert.deepEqual([...flags.tracked],['catti-en-w3'])
+assert.equal(flags.eligible(t.tem4),false)
+assert.equal(flags.eligible(t['catti-en-w3']),true)
+assert.equal(flags.eligible(t['catti-en-w1']),false)
+const flaggedHtml=renderExamCatalog({state:flagged,route:{params:{area:'language'}},store:{person:'filter-test'}})
+assert.match(flaggedHtml,/已通过.*已加入计划/)
+assert.equal(milestones({templateId:'nurse',targetDate:'2027-04-10'}).payment.date,'2027-02-15')
+assert.equal(milestones({templateId:'nurse',targetDate:'2028-04-10'}).payment.official,false)
+assert.equal(milestones({templateId:'nurse',targetDate:'2027-04-10',paymentDate:'2027-02-20'}).payment.date,'2027-02-20')
+assert.equal(milestones({templateId:'csca-record',targetDate:'2027-01-23'}).register.date,'2026-12-30')
+assert.equal(milestones({templateId:'csca-record',targetDate:'2027-04-24'}).register.date,'2027-03-26')
+assert.equal(milestones({templateId:'sh-interpret-en1',targetDate:'2027-03-21'}).register.date,'2027-01-04')
+assert.equal(milestones({templateId:'ncre-1',targetDate:'2027-03-27'}).payment.estimated,true)
+assert.equal(milestones({templateId:'cma',targetDate:'2027-04-10'}).payment.official,false)
+assert.equal(t.vet.exam.months[0],7)
+for(const tpl of EXAM_TEMPLATES){
+ for(const rd of Object.values(tpl.exam.rounds||{})){
+   assert.ok(tpl.exam.months.includes(Number(rd.date.slice(5,7))),tpl.id)
+   assert.ok(!rd.end||rd.end>=rd.date)
+   assert.ok(!rd.register||rd.register<rd.date)
+   assert.ok(!rd.payment||rd.payment<rd.date)
+ }
+}

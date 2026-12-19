@@ -19,25 +19,6 @@ namespace CertTrail {
             public bool draft {get;set;}
             public bool prerelease {get;set;}
         }
-        static bool ConfirmUpdate(Form owner,string status) {
-            using(var dialog=new Form {
-                Text="检查更新",FormBorderStyle=FormBorderStyle.FixedDialog,
-                AutoScaleMode=AutoScaleMode.Font,StartPosition=FormStartPosition.CenterParent,
-                MinimizeBox=false,MaximizeBox=false,ShowInTaskbar=false,AutoSize=true,
-                AutoSizeMode=AutoSizeMode.GrowAndShrink,Padding=new Padding(16),Font=owner.Font
-            }){
-                var body=new FlowLayoutPanel {AutoSize=true,FlowDirection=FlowDirection.TopDown,WrapContents=false};
-                body.Controls.Add(new Label {AutoSize=true,Text=status+"\n\n确认后将下载并校验新版，替换当前程序并重启。\n建议先备份档案。"});
-                var actions=new FlowLayoutPanel {AutoSize=true,Anchor=AnchorStyles.Right,Padding=new Padding(0,12,0,0)};
-                var cancel=new Button {Text="取消",AutoSize=true,DialogResult=DialogResult.Cancel};
-                actions.Controls.Add(cancel);
-                actions.Controls.Add(new Button {Text="确认更新",AutoSize=true,DialogResult=DialogResult.OK});
-                body.Controls.Add(actions);
-                dialog.Controls.Add(body);
-                dialog.CancelButton=cancel;
-                return dialog.ShowDialog(owner)==DialogResult.OK;
-            }
-        }
         internal static async Task<Release> Latest(WebClient client,Version local) {
             try {
                 var json=System.Text.Encoding.UTF8.GetString(await client.DownloadDataTaskAsync(new Uri("https://api.github.com/repos/Chromakiin/CertTrail/releases/latest")));
@@ -78,12 +59,11 @@ namespace CertTrail {
                 return result;
         }
         static bool busy;
-        public static async Task Check(Form owner) {
+        public static async Task Check(Form owner,string requested,Action<string,string,int,string> report) {
             if(busy)return;
             busy=true;
             string temp=null;
             string stage="查询最新版本";
-            string status="当前版本　v"+typeof(Update).Assembly.GetName().Version.ToString(3)+"\n最新版本　暂时无法获取";
             try {
                 ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
                 using(var client=new WebClient()){
@@ -91,17 +71,17 @@ namespace CertTrail {
                     client.Headers["User-Agent"]="CertTrail/"+local.ToString(3);
                     var release=await Latest(client,local);
                     var ver=new Version(release.tag_name.Substring(1));
-                    status="当前版本　v"+local.ToString(3)+"\n最新版本　"+release.tag_name;
                     if(owner.IsDisposed)return;
                     if(ver<=new Version(local.ToString(3))){
-                        MessageBox.Show(owner,status+"\n当前无需升级。","检查更新");return;
+                        report("current",release.tag_name,0,"");return;
                     }
                     string name="CertTrail-"+ver+".exe";
                     var asset=Array.Find(release.assets??new Asset[0],a=>a.name==name);
                     if(asset==null||!System.Text.RegularExpressions.Regex.IsMatch(asset.digest??"",@"^sha256:[0-9a-f]{64}$")){
-                        MessageBox.Show(owner,status+"\n尚无可校验的 Windows 安装包。","检查更新");return;
+                        report("error",release.tag_name,0,"尚无可校验的 Windows 安装包。");return;
                     }
-                    if(!ConfirmUpdate(owner,status))return;
+                    if(requested!=release.tag_name){report("ready",release.tag_name,0,"");return;}
+                    client.DownloadProgressChanged+=(sender,e)=>{if(!owner.IsDisposed)report("download",release.tag_name,e.ProgressPercentage,"");};
                     string app=Application.ExecutablePath;
                     string stamp=Guid.NewGuid().ToString("N");
                     temp=app+"."+stamp+".download";
@@ -110,7 +90,7 @@ namespace CertTrail {
                     owner.Text="证迹 · 正在下载更新";
                     stage="下载更新";
                     await client.DownloadFileTaskAsync(new Uri("https://github.com/Chromakiin/CertTrail/releases/download/"+release.tag_name+"/"+name),temp);
-                    stage="校验安装包";
+                    stage="校验安装包";report("verify",release.tag_name,100,"");
                     using(var file=File.OpenRead(temp))
                     using(var hash=SHA256.Create()){
                         string digest="sha256:"+BitConverter.ToString(hash.ComputeHash(file)).Replace("-","").ToLowerInvariant();
@@ -136,7 +116,7 @@ namespace CertTrail {
                     web!=null?"无法连接 GitHub，请检查网络后重试（"+web.Status+"）":
                     error is UnauthorizedAccessException?"请检查程序所在目录的写入权限":
                     error is InvalidDataException?"版本信息或安装包校验值不匹配，已停止更新":error.Message;
-                if(!owner.IsDisposed)MessageBox.Show(owner,status+"\n\n"+stage+"失败。"+reason,"检查更新");
+                if(!owner.IsDisposed)report("error","",0,stage+"失败。"+reason);
             } finally {
                 busy=false;
                 if(!owner.IsDisposed){owner.Enabled=true;owner.Text=Program.AppTitle;}
