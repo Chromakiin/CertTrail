@@ -184,7 +184,7 @@ namespace CertTrail
                 }));
             };
             core.WebMessageReceived += (sender,args) => {
-                if (new Uri(args.Source).Host != Program.VirtualHost) return;
+                if (!IsLocalPage(args.Source)) return;
                 string msg;
                 try { msg = args.TryGetWebMessageAsString(); } catch { return; }
                 if((msg=="update"||msg.StartsWith("install:")) && new Uri(args.Source).Scheme=="https"){
@@ -235,14 +235,24 @@ namespace CertTrail
             s.IsPasswordAutosaveEnabled = false;
         }
 
+        private static bool IsLocalPage(string url)
+        {
+            Uri uri;
+            return Uri.TryCreate(url,UriKind.Absolute,out uri) && uri.Scheme=="https" &&
+                uri.Host==Program.VirtualHost && uri.IsDefaultPort && uri.UserInfo.Length==0 &&
+                uri.AbsolutePath=="/index.html";
+        }
+
         private void HookEvents(CoreWebView2 core)
         {
+            core.NavigationStarting += (s,e) => { if(!IsLocalPage(e.Uri))e.Cancel=true; };
             core.WindowCloseRequested += (s, e) =>
             {
                 if (!IsDisposed) BeginInvoke(new Action(Close));
             };
             core.NavigationCompleted += (s, e) =>
             {
+                if (e.WebErrorStatus == CoreWebView2WebErrorStatus.OperationCanceled) return;
                 if (e.IsSuccess)
                 {
                     _ready = true;

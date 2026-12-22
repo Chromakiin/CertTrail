@@ -7,7 +7,7 @@
  *
  * 版本号变化时会清理旧缓存，避免用户长期看到旧代码。
  */
-const VERSION = 'certtrail-v40';
+const VERSION = 'certtrail-v42';
 const SHELL = [
   './',
   './index.html',
@@ -56,7 +56,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(
-        keys.filter((k) => k !== VERSION).map((k) => caches.delete(k))
+        keys.filter((k) => /^certtrail-v[0-9]+$/.test(k) && k !== VERSION).map((k) => caches.delete(k))
       ))
       .then(() => self.clients.claim())
   );
@@ -67,28 +67,35 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || !url.href.startsWith(self.registration.scope)) return;
+  const relative=url.href.slice(self.registration.scope.length)
+  if (!['','index.html','manifest.webmanifest'].includes(relative) && !relative.startsWith('assets/')) return;
+  if (url.search || request.headers.has('Authorization') || request.cache==='no-store') return;
+  const cached = key => caches.open(VERSION).then(cache => cache.match(key))
+  const cacheable = res => res.ok && !res.redirected && res.status===200 && !/no-store|private/i.test(res.headers.get('cache-control')||'')
+
 
   // 导航：网络优先，断网回落缓存
   if (request.mode === 'navigate') {
     event.respondWith(
       fetch(request)
         .then((res) => {
+          if(!cacheable(res))return res;
           const copy = res.clone();
           caches.open(VERSION).then((c) => c.put(request, copy)).catch(() => {});
           return res;
         })
-        .catch(() => caches.match(request).then((hit) => hit || caches.match('./index.html')))
+        .catch(() => cached(request).then((hit) => hit || cached('./index.html')))
     );
     return;
   }
 
   // 静态资源：缓存优先 + 后台更新
   event.respondWith(
-    caches.match(request).then((hit) => {
+    cached(request).then((hit) => {
       const network = fetch(request)
         .then((res) => {
-          if (res && res.status === 200) {
+          if (cacheable(res)) {
             const copy = res.clone();
             caches.open(VERSION).then((c) => c.put(request, copy)).catch(() => {});
           }

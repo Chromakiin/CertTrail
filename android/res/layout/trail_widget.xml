@@ -1,0 +1,17 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+ android:layout_width="match_parent" android:layout_height="match_parent"
+ android:orientation="vertical" android:gravity="center_vertical"
+ android:paddingHorizontal="14dp" android:paddingVertical="8dp" android:background="@drawable/widget_surface">
+ <TextView android:id="@+id/summary" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:text="证迹  ·  近期事项" android:textSize="16sp" android:textStyle="bold" android:textColor="#FFFFFF" android:singleLine="true"/>
+ <TextView android:id="@+id/next_date" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:text="点此打开仪表盘" android:textSize="12sp" android:textColor="#C7EFE7" android:singleLine="true"/>
+ <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
+  <TextView android:id="@+id/certs" android:layout_width="0dp" android:layout_weight="1" android:layout_height="42dp"
+   android:text="证件" android:textSize="14sp" android:textColor="#FFFFFF" android:gravity="center" android:textStyle="bold"/>
+  <TextView android:id="@+id/exams" android:layout_width="0dp" android:layout_weight="1" android:layout_height="42dp"
+   android:text="考试" android:textSize="14sp" android:textColor="#FFFFFF" android:gravity="center" android:textStyle="bold"/>
+  <TextView android:id="@+id/plan" android:layout_width="0dp" android:layout_weight="1" android:layout_height="42dp"
+   android:text="维护" android:textSize="14sp" android:textColor="#FFFFFF" android:gravity="center" android:textStyle="bold"/>
+ </LinearLayout>
+</LinearLayout>

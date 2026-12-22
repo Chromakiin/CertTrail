@@ -275,6 +275,9 @@ async function main() {
       }
       await wait('#shell')
       ok('引导跳过')
+      if(argv.includes('--widget')){
+        await cdp.eval(`window.CertTrailAndroid={checkUpdate:()=>window.ctUpdate('ready','v${newer}'),widgetEnabled:()=>!!window.summaryEnabled,widgetEnable:on=>window.summaryEnabled=on,widgetSync:(n,days)=>window.widgetResult=[n,days],pinWidget:()=>window.pinned=true}`)
+      }
       await cdp.eval(`window.fetch=async()=>({ok:true,json:async()=>({tag_name:'v${newer}'})});location.hash='#/settings'`)
       await wait('[data-update-panel]')
       await assert(`document.querySelector('[data-update-side]').textContent.includes('${newer}')&&!document.querySelector('[data-update-side]').hidden`,'自动检查与侧栏提示')
@@ -282,6 +285,14 @@ async function main() {
       await assert("document.querySelector('[data-update-panel] button').textContent.includes('37%')",'下载进度')
       await cdp.eval(`window.ctUpdate('current','v${version}')`)
       await assert("document.querySelector('[data-update-side]').hidden",'同版隐藏')
+      if(argv.includes('--widget')){
+        await click('[data-widget-summary]')
+        await click('[data-widget-pin]')
+        await assert("window.pinned&&window.widgetResult[0]===0&&window.widgetResult[1]==='{}'",'设置页模拟桌面添加与匿名计数')
+        await click('[data-widget-summary]')
+        await assert("!window.summaryEnabled",'关闭桌面概览')
+        await cdp.eval('delete window.CertTrailAndroid')
+      }
       await click('[data-ct=demo]')
       await cdp.eval("location.hash='#/'")
       await wait('[data-status-index]')
@@ -293,6 +304,17 @@ async function main() {
       await wait('#view')
       await sleep(400)
       await assert("document.body.innerText.includes('浙江工商大学')&&document.body.innerText.includes('云帆智造')",'示例学历与经历')
+      if(argv.includes('--widget')){
+        await cdp.eval("location.hash='#/certs?layout=grid'")
+        await wait('.cert-actions')
+        for(const width of [320,360,375,400,430,768]){
+          await cdp.send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:true})
+          await sleep(250)
+          await assert(`(()=>{const a=document.querySelector('.cert-actions'),t=a.parentElement.querySelector('h1'),b=t.getBoundingClientRect();return b.height<parseFloat(getComputedStyle(t).lineHeight)*1.3&&[...a.children].every(x=>x.getBoundingClientRect().right<=innerWidth&&x.scrollWidth<=x.clientWidth+1)&&document.documentElement.scrollWidth<=innerWidth})()`,'证件页标题和操作不挤压 '+width+'px')
+          if(width===400)await cdp.screenshot(path.join(ROOT,'..','widget-mobile.png'))
+        }
+        return
+      }
       if(argv.includes('--directory')){
         await cdp.eval("(()=>{const p=document.querySelector('[data-residence]');p.value='浙江';p.dispatchEvent(new Event('change',{bubbles:true}))})()")
         await cdp.eval("location.hash='#/exams'")

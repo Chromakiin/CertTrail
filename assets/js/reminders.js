@@ -104,6 +104,22 @@ export function schedule(state,now=new Date()){
  }
  return dates
 }
+// 只向桌面发送总数和逐日计数，不传档案、标题、证号或附件。
+export function widgetSummary(state,now=new Date()){
+ const counts={}
+ const end=toISODate(addDays(now,365))
+ for(const row of calendarRows(state,now)){
+   if(row.date<end)counts[row.date]=(counts[row.date]||0)+1
+ }
+ return {count:state.certificates.filter(c=>!c.archived&&!c.pendingExam).length,counts}
+}
+export function syncWidget(store){
+ const api=globalThis.CertTrailAndroid
+ if(store.demo||!api?.widgetEnabled?.())return
+ if(!store.state.onboarded){api.widgetSync(-1,'{}');return}
+ const {count,counts}=widgetSummary(store.state)
+ api.widgetSync(count,JSON.stringify(counts))
+}
 const key='ct.alerts.'
 export function bindAlerts(store){
  const android=window.CertTrailAndroid,win=window.__CT_TRAY__,k=key+store.person
@@ -142,6 +158,7 @@ export function bindAlerts(store){
  })
  function sync(){
  if(store.demo)return
+ try{syncWidget(store)}catch{ /* 桌面组件不可用时仍照常同步日历与通知 */ }
  syncCalendar()
  if(active()){
  const json=JSON.stringify(schedule(store.state))

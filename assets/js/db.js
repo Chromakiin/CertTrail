@@ -25,10 +25,19 @@ function openDB() {
       const db = req.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
     };
-    req.onsuccess = () => resolve(req.result);
+    let blocked=false
+    req.onsuccess = () => {
+      const db=req.result
+      if(blocked){db.close();return}
+      const current=dbPromise
+      const forget=()=>{if(dbPromise===current)dbPromise=null}
+      db.onversionchange=()=>{db.close();forget()}
+      db.onclose=forget
+      resolve(db)
+    };
     req.onerror = () => reject(req.error || new Error('打开数据库失败'));
-    req.onblocked = () => reject(new Error('数据库被其他标签页占用，请关闭其它窗口后重试'));
-  });
+    req.onblocked = () => {blocked=true;reject(new Error('数据库被其他标签页占用，请关闭其它窗口后重试'))};
+  }).catch(err=>{dbPromise=null;throw err});
   return dbPromise;
 }
 
@@ -48,6 +57,7 @@ export async function dbSet(key, value) {
     const t = database.transaction(STORE, 'readwrite');
     t.objectStore(STORE).put(value, key);
     t.oncomplete = () => resolve(true);
+    t.onabort = () => reject(t.error || new Error('存储事务已中断'));
     t.onerror = () => reject(t.error || new Error('写入失败'));
   });
 }
@@ -58,6 +68,7 @@ export async function dbDel(key) {
     const t = database.transaction(STORE, 'readwrite');
     t.objectStore(STORE).delete(key);
     t.oncomplete = () => resolve(true);
+    t.onabort = () => reject(t.error || new Error('存储事务已中断'));
     t.onerror = () => reject(t.error);
   });
 }
@@ -68,6 +79,7 @@ export async function dbClear() {
     const t = database.transaction(STORE, 'readwrite');
     t.objectStore(STORE).clear();
     t.oncomplete = () => resolve(true);
+    t.onabort = () => reject(t.error || new Error('存储事务已中断'));
     t.onerror = () => reject(t.error);
   });
 }

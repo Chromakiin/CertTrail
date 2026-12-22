@@ -207,7 +207,7 @@ export function render(ctx) {
             : `筛选出 ${list.length} 张。`}
         </p>
       </div>
-      <div class="page-head__actions">
+      <div class="page-head__actions cert-actions">
         <button class="btn btn--secondary" data-manage>批量管理</button>
         <button class="btn btn--secondary" data-ct="backup">${ic('download', { size: 15 })}导出备份</button>
         <button class="btn btn--primary" data-act="new-cert">${ic('plus', { size: 15 })}新增证件</button>

@@ -70,7 +70,7 @@ function parseHash() {
   // 查询串
   if (queryPart) {
     for (const [k, v] of new URLSearchParams(queryPart)) {
-      app.query[k] = v;
+      if(!Object.hasOwn(Object.prototype,k)&&k!=='prototype')app.query[k] = v;
     }
   }
   if(params.id && ['cert','certs'].includes(name))return {name:'detail',params};

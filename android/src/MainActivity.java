@@ -23,7 +23,7 @@ public final class MainActivity extends Activity {
     private static final int PICK=11, SAVE=12;
     private WebView web;
     void updateStatus(String phase,String tag,int pct,String detail){
-        runOnUiThread(()->{if(web!=null&&!isFinishing())web.evaluateJavascript("window.ctUpdate && window.ctUpdate("+JSONObject.quote(phase)+","+JSONObject.quote(tag)+","+pct+","+JSONObject.quote(detail)+")",null);});
+        runOnUiThread(()->{if(web!=null&&!isFinishing()&&!isDestroyed())web.evaluateJavascript("window.ctUpdate && window.ctUpdate("+JSONObject.quote(phase)+","+JSONObject.quote(tag)+","+pct+","+JSONObject.quote(detail)+")",null);});
     }
     private final TrailUpdate updater=new TrailUpdate(this);
     private ValueCallback<Uri[]> picker;
@@ -98,7 +98,7 @@ public final class MainActivity extends Activity {
             }
         });
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::goBack);
-        web.loadUrl(HOME);
+        web.loadUrl(HOME+TrailWidget.route(getIntent()));
     }
 
     private void note(String msg){runOnUiThread(()->Toast.makeText(this,msg,Toast.LENGTH_SHORT).show());}
@@ -140,7 +140,7 @@ public final class MainActivity extends Activity {
 
     /** Only supports exporting bytes to a location confirmed by the user. */
     public static class Alerts extends BroadcastReceiver {
-        public void onReceive(Context c,Intent intent){ refresh(c); }
+        public void onReceive(Context c,Intent intent){ refresh(c); TrailWidget.refresh(c); }
         static boolean allowed(Context c){
             NotificationManager nm=c.getSystemService(NotificationManager.class);
             NotificationChannel ch=nm.getNotificationChannel("dates");
@@ -188,9 +188,14 @@ public final class MainActivity extends Activity {
         Alerts.refresh(this);
         web.evaluateJavascript("window.dispatchEvent(new Event('ct-permission'))",null);
     }
-    @Override protected void onResume(){super.onResume(); Alerts.refresh(this);}
+    @Override protected void onResume(){super.onResume(); Alerts.refresh(this); TrailWidget.refresh(this);}
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
+        String route=TrailWidget.route(intent);
+        if(!route.isEmpty()){
+            web.evaluateJavascript("location.hash="+JSONObject.quote(route),null);
+            return;
+        }
         setIntent(intent);
         web.evaluateJavascript("window.dispatchEvent(new Event('ct-received'))",null);
     }
@@ -202,6 +207,19 @@ public final class MainActivity extends Activity {
         });
     }
     public final class Exporter {
+        @JavascriptInterface public boolean widgetEnabled(){return TrailWidget.enabled(MainActivity.this);}
+        @JavascriptInterface public void widgetEnable(boolean on){TrailWidget.setEnabled(MainActivity.this,on);}
+        @JavascriptInterface public void widgetSync(int count,String dates){TrailWidget.save(MainActivity.this,count,dates);}
+        @JavascriptInterface public void pinWidget(){
+            runOnUiThread(()->{
+                try{
+                    android.appwidget.AppWidgetManager m=android.appwidget.AppWidgetManager.getInstance(MainActivity.this);
+                    if(m!=null&&m.isRequestPinAppWidgetSupported()&&m.requestPinAppWidget(
+                        new ComponentName(MainActivity.this,TrailWidget.class),null,null))return;
+                }catch(RuntimeException ignored){}
+                note("请长按桌面空白处 → 小组件或添加工具 → 证迹");
+            });
+        }
         @JavascriptInterface public void checkUpdate(){runOnUiThread(()->updater.check(""));}
         @JavascriptInterface public void applyUpdate(String tag){runOnUiThread(()->updater.check(tag));}
         @JavascriptInterface public boolean calendarActive(String id){return calendar.active(id);}

@@ -145,6 +145,30 @@ import { makeEducation, makeWork } from './profile.js';
 /* ── 迁移 ───────────────────────────────────────────── */
 
 /** 老版本数据补齐字段，保证向前兼容 */
+export function validateBackupData(data){
+  const record=v=>v&&typeof v==='object'&&!Array.isArray(v)
+  const rows=v=>v==null||Array.isArray(v)&&v.every(record)
+  const fail=()=>{throw Error('备份中的档案或明细格式无效，未导入')}
+  if(!record(data)||!Array.isArray(data.certificates)||!rows(data.certificates)||!rows(data.exams))fail()
+  const profile=data.profile??{}
+  if(!record(profile)||!rows(profile.educations)||!rows(profile.works))fail()
+  for(const field of ['domains','interests'])if(profile[field]!=null&&(!Array.isArray(profile[field])||profile[field].some(x=>typeof x!=='string')))fail()
+  for(const row of [...data.certificates,...(data.exams||[])]){
+    for(const field of ['attachments','todos','subjects'])if(!rows(row[field]))fail()
+    for(const field of ['id','templateId','domainId'])if(row[field]!=null&&
+      (typeof row[field]!=='string'||/[<>"'\x00-\x1f]/.test(row[field])||Object.hasOwn(Object.prototype,row[field])))fail()
+    if(row.name!=null&&typeof row.name!=='string')fail()
+  }
+  const stack=[data]
+  while(stack.length){
+    const value=stack.pop()
+    for(const key of Object.keys(value)){
+      if(['__proto__','prototype','constructor'].includes(key))fail()
+      if(value[key]&&typeof value[key]==='object')stack.push(value[key])
+    }
+  }
+}
+
 function migrate(raw) {
   const base = emptyState();
   if (!raw || typeof raw !== 'object') return base;
@@ -337,6 +361,7 @@ class Store {
         if(!safeLocalSet(PEOPLE,rows))throw Error('无法保存人员列表，请检查本地存储。')
       }
       if(!rows.some(p=>p.id===id)||!safeLocalSet(ACTIVE,id))throw Error('无法切换档案，请检查本地存储。');
+      if(id!==this.person)globalThis.CertTrailAndroid?.widgetEnable?.(false)
       return true
     }finally{this.switching=false}
   }
@@ -880,6 +905,7 @@ class Store {
     if (!data || !Array.isArray(data.certificates)) {
       throw new Error('文件格式不正确：缺少 certificates 字段');
     }
+    validateBackupData(data)
     const incoming = migrate(data);incoming.onboarded=true;
 
     if (mode === 'merge') {
@@ -921,7 +947,9 @@ class Store {
     clearTimeout(this._saveTimer)
     while(this._saving)await this._saving
     this._saveTimer=null;this.ready=false;
-    await dbDel(this.storageKey)
+    globalThis.CertTrailAndroid?.widgetEnable?.(false)
+    try{await dbDel(this.storageKey)}
+    catch(error){this.ready=true;throw error}
     localStorage.removeItem(this.storageKey)
     localStorage.removeItem('ct.alerts.'+this.person)
     localStorage.removeItem('ct.checks.'+this.person)
@@ -950,6 +978,7 @@ class Store {
     }finally{this.previewing=false}
   }
   async fork(data){
+    if(data)validateBackupData(data)
     const copy=data?migrate(data):structuredCloneSafe(this.state);
     copy.onboarded=true
     if(data&&!this.state.onboarded&&!this.state.profile.name&&!this.state.certificates.length&&!this.state.exams.length&&!this.state.profile.educations?.length&&!this.state.profile.works?.length&&people().length===1){

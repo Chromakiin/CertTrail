@@ -458,3 +458,33 @@ for(const tpl of EXAM_TEMPLATES){
    assert.ok(!rd.payment||rd.payment<rd.date)
  }
 }
+
+import {widgetSummary,syncWidget} from '../assets/js/reminders.js'
+import {validateBackupData} from '../assets/js/store.js'
+{
+ const state={profile:{domains:[]},certificates:[{id:'private',name:'保密',archived:true},{pendingExam:'pending'}],exams:[
+   {id:'abc',name:'私人考试',status:'registered',paid:true,targetDate:'2027-01-20'},
+   {status:'idea',targetDate:'2027-01-21'}]}
+ assert.deepEqual(widgetSummary(state,new Date(2027,0,10)),{count:0,counts:{'2027-01-20':1}})
+ syncWidget({demo:true,state})
+ assert.doesNotThrow(()=>validateBackupData(state))
+ assert.throws(()=>validateBackupData({...state,exams:[{subjects:[null]}]}))
+ assert.throws(()=>validateBackupData({...state,profile:{domains:'invalid'}}))
+ assert.throws(()=>validateBackupData({...state,certificates:[{attachments:{}}]}))
+}
+
+{
+ const {runInNewContext}=await import('node:vm')
+ const {readFileSync}=await import('node:fs')
+ const listeners={},deleted=[]
+ const worker=readFileSync(new URL('../sw.js',import.meta.url),'utf8')
+ const version=worker.match(/certtrail-v[0-9]+/)[0]
+ const caches={keys:async()=>['certtrail-v28','other-app',version],delete:async k=>deleted.push(k)}
+ const self={registration:{scope:'https://local.test/app/'},location:{origin:'https://local.test'},clients:{claim(){}},addEventListener:(k,fn)=>listeners[k]=fn}
+ runInNewContext(worker,{self,caches,URL})
+ let job
+ listeners.activate({waitUntil:p=>job=p})
+ await job
+ assert.deepEqual(deleted,['certtrail-v28'])
+ listeners.fetch({request:{method:'GET',url:'https://local.test/other/private.json'},respondWith(){throw Error('越界缓存')}})
+}

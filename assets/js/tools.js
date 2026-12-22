@@ -102,7 +102,7 @@ export function bindTools(store){
  obj=JSON.parse(await unlock(obj,pass))
  }
  if(obj?.cipher||obj?.format?.startsWith?.('certtrail-gcm'))throw Error('不支持或已损坏的加密备份')
- const data=obj.data??obj
+ const data=obj?.data??obj
  if(!Array.isArray(data?.certificates)||!data.profile||typeof data.profile!=='object'||Array.isArray(data.profile)||[data.certificates,data.exams,data.profile.educations,data.profile.works].some(rows=>rows!=null&&(!Array.isArray(rows)||rows.some(x=>!x||typeof x!=='object'))))throw Error('备份格式不完整')
  if(await confirmDialog({title:'导入备份并进入仪表盘？',message:'证件 '+data.certificates.length+' 份，考试 '+(data.exams?.length||0)+' 项。保留已有档案，未提交的填写内容不会保留。'}))await store.fork(data)
  }
@@ -110,7 +110,7 @@ export function bindTools(store){
  })
 }
 
-const localVersion='v1.30.0'
+const localVersion='v1.31.0'
 let phase='idle',online='',progress=0,detail='',inSettings=false
 const nativeUpdate=()=>window.CertTrailAndroid?.checkUpdate||window.__CERTTRAIL_DESKTOP__
 function updateState(next,tag='',pct=0,message=''){
