@@ -157,7 +157,7 @@ function sidebarHTML(state, summary) {
       <div class="nav__group-label">更多</div>
       ${NAV_GROUP_MORE.map(navItem).join('')}
     </nav>
-    <div class="sidebar__foot"><button hidden class="btn btn--secondary btn--sm" data-update-side></button>
+    <div class="sidebar__foot"><a hidden href="#/settings/update" class="btn btn--secondary btn--sm" data-update-side></a>
       <div class="storage-note">
         ${ic('lock', { size: 13 })}
         <span>数据仅存于本机浏览器</span>
@@ -260,7 +260,7 @@ function render() {
   const html = view.render(ctx);
   viewEl.innerHTML = `<div class="view__inner">${html}</div>`;
   viewEl.scrollTop = scrollTop;
-  mountUpdate(store);
+  mountUpdate(store,route);
 
   // 挂载视图级交互
   if (typeof view.mount === 'function') {
@@ -460,6 +460,7 @@ export function applyTheme() {
 function handleRoute() {
   const previous=app.route
   app.route = parseHash();
+  if(app.route.name!==previous.name||app.route.params.id!==previous.params?.id)app.preserveScroll=false
   if((app.route.name==='exams'&&app.route.params.id==='catalog')||
     (previous.name==='exams'&&previous.params.id==='catalog'))app.preserveScroll=false;
   if (app.route.name === 'detail' && !app.route.params.id) {
@@ -467,7 +468,7 @@ function handleRoute() {
   }
   render();
   // 视图切换时把焦点移到主区，方便键盘用户
-  if (app.route.name !== 'detail') {
+  if (app.route.name !== 'detail'&&!(app.route.name==='settings'&&app.route.params.id==='update')) {
     document.getElementById('view')?.focus({ preventScroll: true });
   }
 }
@@ -487,7 +488,7 @@ function requestConsent(){
  <article>${ic('shield',{size:19})}<div><h2>识别在本地完成</h2><p>可关闭自动识别。识别照片和 PDF 时，证件内容不会上传到识别服务器。请对照原件核实识别结果和到期日期。</p></div></article>
  <article>${ic('lock',{size:19})}<div><h2>请保护你的设备和备份</h2><p>本地资料和普通 JSON 备份<strong>未做应用层加密</strong>。能使用当前系统账户的人可能查看资料。请设置锁屏，妥善保管含附件的备份。</p></div></article>
  </div>
- <p class="welcome-foot">客户端启动及进入设置时自动向 GitHub 查询版本，不上传档案。安卓安装新版需系统确认。</p><label class="welcome-agree"><input type="checkbox" id="agree-local">我已阅读上述说明，同意在本机保存和处理我录入的资料。</label>
+ <p class="welcome-foot">客户端启动及进入设置时按更新源设置向 GitHub 或 Gitee 查询版本，不上传档案。安卓安装新版需系统确认。</p><label class="welcome-agree"><input type="checkbox" id="agree-local">我已阅读上述说明，同意在本机保存和处理我录入的资料。</label>
  <div class="welcome-actions"><button type="button" class="btn btn--ghost" id="decline">不同意并退出</button>
  <button type="button" class="btn btn--primary" id="continue" disabled>同意并进入 ${ic('arrowRight',{size:15})}</button></div>
  <button class="btn btn--secondary" id="skip-first" disabled>全部跳过</button><button class="btn btn--secondary" id="restore-first" disabled>同意并直接导入备份</button><p class="welcome-foot">仅在本机记住本次选择。清空全部档案后将重新确认。</p></section></main>`;

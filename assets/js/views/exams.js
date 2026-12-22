@@ -169,6 +169,12 @@ export function render(ctx) {
   const { state, summary } = ctx;
   const exams = state.exams || [];
 
+  if(ctx.route?.params?.id){
+    const item=exams.find(x=>x.id===ctx.route.params.id)
+    return `<section class="exam-detail"><a class="btn btn--ghost btn--sm" href="#/exams">← 全部考试</a>
+      <h1 class="page-head__title">考试详情</h1>
+      ${item?examCard(item):'<p>这项考试已移除，或不属于当前档案。</p>'}</section>`
+  }
   const active = exams.filter((e) => !['completed','passed', 'failed', 'cancelled'].includes(e.status));
   const done = exams.filter((e) => ['completed','passed', 'failed'].includes(e.status));
   const cancelled=exams.filter(e=>e.status==='cancelled');

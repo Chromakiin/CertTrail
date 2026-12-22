@@ -104,7 +104,7 @@ export function schedule(state,now=new Date()){
  }
  return dates
 }
-// 只向桌面发送总数和逐日计数，不传档案、标题、证号或附件。
+// 概览只包含计数。明细和名称通过 widgetPayload 按用户选择单独生成。
 export function widgetSummary(state,now=new Date()){
  const counts={}
  const end=toISODate(addDays(now,365))
@@ -113,12 +113,35 @@ export function widgetSummary(state,now=new Date()){
  }
  return {count:state.certificates.filter(c=>!c.archived&&!c.pendingExam).length,counts}
 }
+export function widgetItems(state,now=new Date()){
+ const today=toISODate(now),rows=[]
+ const add=(kind,id,date,name,estimated=false)=>{
+   if(!id||!date||date<today||!parseDate(date))return
+   rows.push({kind,id:String(id),date,name:String(name||'未命名'),estimated:!!estimated})
+ }
+ for(const c of state.certificates){
+   if(c.archived||c.pendingExam)continue
+   for(const e of certificateEvents(c))if(e.kind==='expiry')add(2,c.id,toISODate(e.date),e.title.replace(/ 到期$/,''))
+ }
+ for(const e of state.exams)if(['preparing','registered'].includes(e.status))add(4,e.id,e.targetDate,e.name,e.dateEstimated)
+ return rows.sort((a,b)=>a.date.localeCompare(b.date))
+}
+export function widgetPayload(state,mask,now=new Date()){
+ const hidden=new Set(Array.isArray(state.settings?.widgetHidden)?state.settings.widgetHidden:[])
+ const items=widgetItems(state,now).filter(x=>(x.kind&mask)&&!hidden.has(x.kind+':'+x.id))
+ const pick=kind=>items.filter(x=>x.kind===kind).slice(0,32).map(x=>({
+   id:x.id,date:x.date,estimated:x.estimated,name:mask&8?Array.from(x.name).slice(0,60).join(''):''
+ }))
+ return {certs:pick(2),exams:pick(4)}
+}
 export function syncWidget(store){
  const api=globalThis.CertTrailAndroid
  if(store.demo||!api?.widgetEnabled?.())return
- if(!store.state.onboarded){api.widgetSync(-1,'{}');return}
- const {count,counts}=widgetSummary(store.state)
- api.widgetSync(count,JSON.stringify(counts))
+ if(!store.state.onboarded){api.widgetEnable(false);return}
+ const mask=api.widgetOptions?.()??1
+ const {count,counts}=mask&1?widgetSummary(store.state):{count:-1,counts:{}}
+ if(api.widgetDetails)api.widgetDetails(count,JSON.stringify(counts),JSON.stringify(widgetPayload(store.state,mask)))
+ else api.widgetSync(count,JSON.stringify(counts))
 }
 const key='ct.alerts.'
 export function bindAlerts(store){

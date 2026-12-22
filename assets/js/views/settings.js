@@ -10,7 +10,7 @@ import { icon, domainIcon } from '../icons.js';
 import { formatBytes, pickFile } from '../utils.js';
 import { healthScore } from '../model.js';
 
-import {syncWidget} from '../reminders.js'
+import {syncWidget,widgetItems} from '../reminders.js'
 let store = null;
 let app = null;
 let rerender = null;
@@ -133,6 +133,21 @@ function storageInfo() {
 
 /* ══ 渲染 ══ */
 
+function widgetChoices(state){
+ const mask=globalThis.CertTrailAndroid.widgetOptions?.()??0
+ const hidden=new Set(Array.isArray(state.settings?.widgetHidden)?state.settings.widgetHidden:[])
+ const seen=new Set()
+ const rows=widgetItems(state).map(x=>{
+   const key=x.kind+':'+x.id
+   if(seen.has(key))return ''
+   seen.add(key)
+   return `<label data-widget-kind="${x.kind}"><input type="checkbox" data-widget-record="${h(key)}" ${hidden.has(key)?'':'checked'}><span>${h(x.name)} · ${x.kind===2?'到期':'考试'} ${x.estimated?'预计 ':''}${h(x.date)}</span></label>`
+ }).join('')
+ return `<div class="widget-options">
+ ${[[2,'最近到期的证件'],[4,'最近一场考试'],[8,'显示事项名称'],[16,'显示具体日期']].map(([bit,label])=>`<label><input type="checkbox" data-widget-bit="${bit}" ${mask&bit?'checked':''}>${label}</label>`).join('')}
+ </div><details data-widget-list><summary>选择参与倒计时的记录</summary>${rows||'<p>暂无未来到期的证件或已安排的考试。</p>'}</details>`
+}
+
 export function render(ctx) {
   store = ctx.store;
   app = ctx.app;
@@ -186,8 +201,15 @@ export function render(ctx) {
     </div>
 
     <div class="card update-panel" data-update-panel>
-      <div><b>软件更新</b><p>当前版本　v1.31.0　 · 　最新版本　<strong>查询中…</strong></p>
-      <small aria-live="polite"></small></div>
+      <div><b>软件更新</b><p>当前版本　v1.32.0　 · 　最新版本　<strong>查询中…</strong></p>
+      <small aria-live="polite"></small>
+        <div class="widget-actions" style="margin-top:12px">
+          <label>更新源 <select class="select" style="width:auto" data-update-source>
+            <option value="auto">自动选择</option><option value="github">GitHub</option><option value="gitee">Gitee</option>
+          </select></label>
+          <span data-update-origin class="text-xs"></span>
+          ${globalThis.CertTrailAndroid?'':'<a data-release-link target="_blank" rel="noopener noreferrer">打开下载页 ↗</a>'}
+        </div></div>
       <button class="btn btn--primary" disabled>检查中…</button>
     </div>
     <div class="settings-layout">
@@ -200,9 +222,10 @@ export function render(ctx) {
         <div class="settings-card__body">
           <div class="widget-actions">
             <button type="button" class="btn btn--primary" data-widget-pin>添加到手机桌面</button>
-            <label class="hstack"><input type="checkbox" data-widget-summary ${globalThis.CertTrailAndroid.widgetEnabled()?'checked':''}>显示当前档案概览</label>
+            <label class="hstack"><input type="checkbox" data-widget-summary data-widget-bit="1" ${(globalThis.CertTrailAndroid.widgetOptions?.()??Number(globalThis.CertTrailAndroid.widgetEnabled()))&1?'checked':''}>显示当前档案概览</label>
           </div>
-          <p class="settings-card__desc">开启后，桌面可见在册数量、近 30 天的到期与考试等事项数量和最近日期，包含预计日期。切换档案后需重新开启。</p>
+          ${widgetChoices(ctx.state)}
+          <p class="settings-card__desc">概览统计近 30 天全部事项。倒计时从勾选记录中每类显示最近一项，点击直达详情。勾选名称后，旁人也可在桌面看到。切换档案会关闭展示。</p>
           <p class="settings-card__desc">若没有添加提示，请长按桌面空白处，选择「小组件」或「添加工具」，找到「证迹」。</p>
         </div>
       </section>`:''}
@@ -288,7 +311,7 @@ export function render(ctx) {
         <div class="settings-card__head">
           ${ic('cloud', { size: 16 })}
           <div>
-            <div class="settings-card__title">当前档案备份 · v1.31.0</div>
+            <div class="settings-card__title">当前档案备份 · v1.32.0</div>
 <label><input type="checkbox" id="encrypt" ${globalThis.localStorage?.getItem("ct.encrypt")!=="off"?"checked":""}> 加密整个档案备份（含附件和复制 JSON，适用于所有导出入口）</label>
 <p>电脑导出后，请将 JSON 文件通过 USB 或文件传输助手传至手机，在手机上用证迹打开或选择「从文件还原」。不会自动发送，含附件时建议加密。启用后文件和复制的 JSON 均须口令解密。本机工作数据不随备份加密。口令遗失无法恢复。已有档案时导入会另建档案。</p>
             <div class="settings-card__desc">
@@ -420,10 +443,28 @@ export function mount({ root, store: s, app: a, render }) {
   if(pin){
     const api=globalThis.CertTrailAndroid
     pin.onclick=()=>{syncWidget(store);api.pinWidget()}
-    root.querySelector('[data-widget-summary]').onchange=e=>{
-      api.widgetEnable(e.target.checked)
+    const bits=[...root.querySelectorAll('[data-widget-bit]')]
+    const list=root.querySelector('[data-widget-list]')
+    const refresh=()=>{
+      const mask=bits.reduce((n,b)=>b.checked?n|Number(b.dataset.widgetBit):n,0)
+      for(const b of bits)if(Number(b.dataset.widgetBit)>4)b.disabled=!(mask&6)
+      list.hidden=!(mask&6)
+      for(const label of list.querySelectorAll('[data-widget-kind]'))label.hidden=!(mask&Number(label.dataset.widgetKind))
+      return mask&6?mask:mask&1
+    }
+    refresh()
+    for(const b of bits)b.onchange=()=>{
+      const mask=refresh()
+      if(api.widgetConfigure)api.widgetConfigure(mask)
+      else api.widgetEnable(!!mask)
       syncWidget(store)
-      toast(e.target.checked?'已开启桌面概览':'桌面仅显示快捷入口')
+      toast(mask?'已更新桌面显示':'桌面仅显示快捷入口')
+    }
+    list.onchange=()=>{
+      const widgetHidden=[...list.querySelectorAll('[data-widget-record]:not(:checked)')].map(el=>el.dataset.widgetRecord)
+      store.updateSettings({widgetHidden})
+      const next=document.querySelector('[data-widget-list]')
+      if(next)next.open=true
     }
   }
 

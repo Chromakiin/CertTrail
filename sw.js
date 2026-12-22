@@ -7,7 +7,7 @@
  *
  * 版本号变化时会清理旧缓存，避免用户长期看到旧代码。
  */
-const VERSION = 'certtrail-v42';
+const VERSION = 'certtrail-v45';
 const SHELL = [
   './',
   './index.html',

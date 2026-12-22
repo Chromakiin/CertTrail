@@ -98,7 +98,7 @@ public final class MainActivity extends Activity {
             }
         });
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(0,this::goBack);
-        web.loadUrl(HOME+TrailWidget.route(getIntent()));
+        web.loadUrl(HOME+TrailWidget.route(this,getIntent()));
     }
 
     private void note(String msg){runOnUiThread(()->Toast.makeText(this,msg,Toast.LENGTH_SHORT).show());}
@@ -191,7 +191,7 @@ public final class MainActivity extends Activity {
     @Override protected void onResume(){super.onResume(); Alerts.refresh(this); TrailWidget.refresh(this);}
     @Override protected void onNewIntent(Intent intent){
         super.onNewIntent(intent);
-        String route=TrailWidget.route(intent);
+        String route=TrailWidget.route(this,intent);
         if(!route.isEmpty()){
             web.evaluateJavascript("location.hash="+JSONObject.quote(route),null);
             return;
@@ -209,7 +209,10 @@ public final class MainActivity extends Activity {
     public final class Exporter {
         @JavascriptInterface public boolean widgetEnabled(){return TrailWidget.enabled(MainActivity.this);}
         @JavascriptInterface public void widgetEnable(boolean on){TrailWidget.setEnabled(MainActivity.this,on);}
-        @JavascriptInterface public void widgetSync(int count,String dates){TrailWidget.save(MainActivity.this,count,dates);}
+        @JavascriptInterface public void widgetSync(int count,String dates){TrailWidget.save(MainActivity.this,count,dates,"{}");}
+        @JavascriptInterface public int widgetOptions(){return TrailWidget.options(MainActivity.this);}
+        @JavascriptInterface public void widgetConfigure(int mask){TrailWidget.configure(MainActivity.this,mask);}
+        @JavascriptInterface public void widgetDetails(int count,String dates,String items){TrailWidget.save(MainActivity.this,count,dates,items);}
         @JavascriptInterface public void pinWidget(){
             runOnUiThread(()->{
                 try{
@@ -220,8 +223,8 @@ public final class MainActivity extends Activity {
                 note("请长按桌面空白处 → 小组件或添加工具 → 证迹");
             });
         }
-        @JavascriptInterface public void checkUpdate(){runOnUiThread(()->updater.check(""));}
-        @JavascriptInterface public void applyUpdate(String tag){runOnUiThread(()->updater.check(tag));}
+        @JavascriptInterface public void checkUpdateFrom(String source){runOnUiThread(()->updater.check("",source,false));}
+        @JavascriptInterface public void applyUpdateFrom(String tag,String source,boolean auto){runOnUiThread(()->updater.check(tag,source,auto));}
         @JavascriptInterface public boolean calendarActive(String id){return calendar.active(id);}
         @JavascriptInterface public String calendarStatus(String id){return calendar.status(id);}
         @JavascriptInterface public void calendarToggle(String id){runOnUiThread(()->calendar.toggle(id));}

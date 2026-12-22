@@ -276,11 +276,37 @@ async function main() {
       await wait('#shell')
       ok('引导跳过')
       if(argv.includes('--widget')){
-        await cdp.eval(`window.CertTrailAndroid={checkUpdate:()=>window.ctUpdate('ready','v${newer}'),widgetEnabled:()=>!!window.summaryEnabled,widgetEnable:on=>window.summaryEnabled=on,widgetSync:(n,days)=>window.widgetResult=[n,days],pinWidget:()=>window.pinned=true}`)
+        await cdp.eval(`window.CertTrailAndroid={checkUpdateFrom:()=>window.ctUpdate('ready','v${newer}'),widgetEnabled:()=>!!window.mask,widgetOptions:()=>window.mask||0,widgetConfigure:mask=>window.mask=mask,widgetDetails:(n,days,items)=>window.widgetResult=[n,days,items],widgetEnable:on=>window.summaryEnabled=on,widgetSync:(n,days)=>window.widgetResult=[n,days],pinWidget:()=>window.pinned=true}`)
       }
       await cdp.eval(`window.fetch=async()=>({ok:true,json:async()=>({tag_name:'v${newer}'})});location.hash='#/settings'`)
       await wait('[data-update-panel]')
       await assert(`document.querySelector('[data-update-side]').textContent.includes('${newer}')&&!document.querySelector('[data-update-side]').hidden`,'自动检查与侧栏提示')
+      if(argv.includes('--side-update')){
+        await cdp.eval(`window.requests=[];window.fetch=async url=>{requests.push(new URL(url).host);if(url.includes('github'))throw Error('offline');return {ok:true,json:async()=>({tag_name:'v${newer}',prerelease:false})}}`)
+        const choose=async source=>{
+          await cdp.eval(`(()=>{const s=document.querySelector('[data-update-source]');s.value='${source}';s.dispatchEvent(new Event('change',{bubbles:true}))})()`)
+          await sleep(160)
+        }
+        await choose('auto')
+        await assert("requests.join(',')==='api.github.com,gitee.com'&&document.querySelector('[data-update-origin]').textContent.includes('Gitee')",'自动回退到国内源')
+        await choose('github')
+        await assert("requests.length===3&&requests[2]==='api.github.com'&&document.querySelector('[data-update-panel] button').textContent==='重新检查'",'指定 GitHub 不访问镜像')
+        await choose('gitee')
+        await assert("requests.length===4&&requests[3]==='gitee.com'&&localStorage.getItem('ct.updateSource')==='gitee'",'指定 Gitee 并记忆')
+        await cdp.eval('window.fetch=async()=>({ok:false,status:404})')
+        await choose('auto')
+        await assert("document.querySelector('[data-update-panel] small').textContent.includes('均不可用')",'镜像未就绪时显示错误')
+        await cdp.eval(`window.fetch=async()=>({ok:true,json:async()=>({tag_name:'v${newer}'})})`)
+        await choose('auto')
+        await cdp.eval("window.__CERTTRAIL_DESKTOP__=true;window.__CT_TRAY__=true;window.chrome.webview={postMessage:v=>window.sent=v};location.hash='#/certs'")
+        await wait('[data-layout]')
+        await click('[data-update-side]')
+        await wait('[data-update-panel].is-target')
+        await assert("location.hash==='#/settings/update'&&document.querySelector('[data-update-panel] button').textContent==='确认更新'&&document.querySelector('[data-update-panel] a').href.endsWith('/releases/latest')",'侧栏直达更新卡片、保留版本与备用下载')
+        await click('[data-update-panel] button')
+        await assert(`window.sent==='install:v${newer}:github:auto'`,'确认后向 Windows 请求安装选定版本')
+        return
+      }
       await cdp.eval(`window.ctUpdate('download','v${newer}',37)`)
       await assert("document.querySelector('[data-update-panel] button').textContent.includes('37%')",'下载进度')
       await cdp.eval(`window.ctUpdate('current','v${version}')`)
@@ -290,7 +316,11 @@ async function main() {
         await click('[data-widget-pin]')
         await assert("window.pinned&&window.widgetResult[0]===0&&window.widgetResult[1]==='{}'",'设置页模拟桌面添加与匿名计数')
         await click('[data-widget-summary]')
-        await assert("!window.summaryEnabled",'关闭桌面概览')
+        await assert("!window.mask",'关闭桌面概览')
+        await click('[data-widget-bit="2"]')
+        await click('[data-widget-bit="4"]')
+        await click('[data-widget-bit="8"]')
+        await assert("window.mask===14&&document.querySelector('[data-widget-list]').hidden===false",'勾选证件、考试和名称')
         await cdp.eval('delete window.CertTrailAndroid')
       }
       await click('[data-ct=demo]')
@@ -305,6 +335,13 @@ async function main() {
       await sleep(400)
       await assert("document.body.innerText.includes('浙江工商大学')&&document.body.innerText.includes('云帆智造')",'示例学历与经历')
       if(argv.includes('--widget')){
+        await cdp.eval("location.hash='#/certs?layout=grid'")
+        await wait('.cert-actions')
+        await cdp.eval("location.hash='#/exams'")
+        await wait('[data-exam]')
+        await cdp.eval("location.hash='#/exams/'+document.querySelector('[data-exam]').dataset.exam")
+        await wait('.exam-detail [data-exam]')
+        await assert("location.hash.endsWith(document.querySelector('.exam-detail [data-exam]').dataset.exam)",'考试倒计时进入对应详情')
         await cdp.eval("location.hash='#/certs?layout=grid'")
         await wait('.cert-actions')
         for(const width of [320,360,375,400,430,768]){

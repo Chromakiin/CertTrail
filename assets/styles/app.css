@@ -3484,3 +3484,17 @@ details.person-picker{display:block;min-width:0;padding:6px 9px}
  .cert-actions [data-act=new-cert]{grid-column:1/-1}
 }
 .widget-actions{display:flex;flex-wrap:wrap;align-items:center;gap:12px}
+
+.widget-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px;margin:12px 0}
+.widget-options label,[data-widget-kind]:not([hidden]){display:flex;gap:9px;align-items:center;min-height:40px;cursor:pointer}
+.widget-options label{background:var(--bg);padding:8px 12px;border-radius:12px}
+[data-widget-list]{padding:10px 0;overflow-wrap:anywhere}
+[data-widget-list] summary{color:var(--accent);cursor:pointer;font-weight:600}
+[data-widget-kind]{border-bottom:1px solid var(--line)}
+.widget-options input,[data-widget-kind] input{accent-color:var(--accent);flex:none;width:16px;height:16px}
+.update-panel:focus-within,.update-panel.is-target{outline:2px solid var(--accent);outline-offset:3px}
+
+.exam-detail{max-width:760px;margin:0 auto;display:grid;gap:16px;justify-items:stretch}
+.exam-detail>a{justify-self:start}
+.exam-detail .exam-card{min-width:0;overflow-wrap:anywhere}
+.sidebar__foot [data-update-side]{min-height:36px;cursor:pointer;text-decoration:none}

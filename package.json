@@ -1,6 +1,6 @@
 {
   "name": "certtrail",
-  "version": "1.31.0",
+  "version": "1.32.0",
   "private": true,
   "type": "module",
   "description": "证迹 CertTrail · 离线管理证件、追踪考试与续期，生成求职简历",

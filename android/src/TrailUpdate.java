@@ -14,6 +14,8 @@ import org.json.*;
 final class TrailUpdate {
     private final MainActivity host;
     private final String repo="https://github.com/Chromakiin/CertTrail/releases/download/";
+    private static final String mirror="https://gitee.com/chromakiin/CertTrail/releases/download/";
+    private String checkedTag="",checkedDigest="",checkedSource="";
     private boolean busy;
     private long pending=-1;
     TrailUpdate(MainActivity a){host=a;}
@@ -34,7 +36,7 @@ final class TrailUpdate {
     }
     private HttpURLConnection connect(String url,String local)throws IOException{
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setConnectTimeout(12000);c.setReadTimeout(15000);c.setInstanceFollowRedirects(false);
+        c.setConnectTimeout(6000);c.setReadTimeout(10000);c.setInstanceFollowRedirects(false);
         c.setRequestProperty("User-Agent","CertTrail/"+local);
         return c;
     }
@@ -42,7 +44,7 @@ final class TrailUpdate {
         HttpURLConnection c=connect(url,local);
         StringBuilder data=new StringBuilder();
         try(BufferedReader in=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){
-            String line;while((line=in.readLine())!=null){data.append(line);if(data.length()>2000000)throw new IOException();}
+            String line;while((line=in.readLine())!=null){data.append(line).append((char)10);if(data.length()>2000000)throw new IOException();}
         }finally{c.disconnect();}
         return data.toString();
     }
@@ -73,13 +75,41 @@ final class TrailUpdate {
     private void result(String phase,String tag,String info){
         ui(()->{busy=false;host.updateStatus(phase,tag,0,info);});
     }
-    void check(String requested){
+    private JSONObject gitee(String local)throws Exception{
+        JSONObject release=new JSONObject(read("https://gitee.com/api/v5/repos/chromakiin/CertTrail/releases/latest",local));
+        String tag=release.getString("tag_name");
+        if(!tag.matches("v[0-9]+[.][0-9]+[.][0-9]+")||release.optBoolean("draft")||release.optBoolean("prerelease"))throw new IOException();
+        release.put("draft",false).put("prerelease",false);
+        if(compare(tag.substring(1),local)<=0)return release;
+        String name="CertTrail-"+tag.substring(1)+".apk";
+        JSONArray entries=release.getJSONArray("assets");
+        boolean found=false;
+        for(int i=0;i<entries.length();i++)if(name.equals(entries.getJSONObject(i).optString("name")))found=true;
+        if(!found)throw new IOException();
+        String sums=release.optString("body","");
+        java.util.regex.Pattern rule=java.util.regex.Pattern.compile("(?im)^([0-9a-f]{64}) +"+java.util.regex.Pattern.quote(name)+" *$");
+        java.util.regex.Matcher match=rule.matcher(sums);
+        if(!match.find()){
+            match=rule.matcher(read(mirror+tag+"/SHA256SUMS.txt",local));
+            if(!match.find())throw new IOException();
+        }
+        return release.put("assets",new JSONArray().put(new JSONObject().put("name",name).put("digest","sha256:"+match.group(1).toLowerCase(Locale.ROOT))));
+    }
+    void check(String requested,String source,boolean auto){
         if(busy)return;
+        if(!requested.isEmpty()){
+            if(!requested.equals(checkedTag)||!source.equals(checkedSource)||checkedDigest.isEmpty()){
+                result("error","","版本信息已变化，请重新检查。");return;
+            }
+            download(checkedTag,"CertTrail-"+checkedTag.substring(1)+".apk",checkedDigest,source,auto);
+            return;
+        }
+        checkedTag=checkedDigest=checkedSource="";
         busy=true;
         new Thread(()->{
             try{
                 String local=host.getPackageManager().getPackageInfo(host.getPackageName(),0).versionName;
-                JSONObject release=latest(local);
+                JSONObject release="gitee".equals(source)?gitee(local):latest(local);
                 String tag=release.getString("tag_name");
                 if(!tag.matches("v[0-9]+\\.[0-9]+\\.[0-9]+")||release.getBoolean("draft")||release.getBoolean("prerelease"))throw new IOException();
                 String summary="当前版本　v"+local+"\n最新版本　"+tag;
@@ -93,8 +123,8 @@ final class TrailUpdate {
                     if(!digest.matches("sha256:[0-9a-f]{64}")){result("error",tag,"尚无可校验的安卓安装包。");return;}
                     ui(()->{
                         busy=false;
-                        if(tag.equals(requested))download(tag,name,digest);
-                        else host.updateStatus("ready",tag,0,"");
+                        checkedTag=tag;checkedSource=source;checkedDigest=digest;
+                        host.updateStatus("ready",tag,0,"");
                     });
                     return;
                 }
@@ -103,14 +133,14 @@ final class TrailUpdate {
         }).start();
     }
     private DownloadManager manager(){return (DownloadManager)host.getSystemService(Context.DOWNLOAD_SERVICE);}
-    private void download(String tag,String name,String digest){
+    private void download(String tag,String name,String digest,String source,boolean auto){
         if(busy)return;
         busy=true;
         new Thread(()->{
             long id=-1;
             try{
                 DownloadManager dm=manager();
-                DownloadManager.Request req=new DownloadManager.Request(Uri.parse(repo+tag+"/"+name));
+                DownloadManager.Request req=new DownloadManager.Request(Uri.parse(("gitee".equals(source)?mirror:repo)+tag+"/"+name));
                 req.setTitle("证迹 "+tag).setMimeType("application/vnd.android.package-archive");
                 id=dm.enqueue(req);
                 for(int tries=0;tries<600;tries++){
@@ -140,7 +170,13 @@ final class TrailUpdate {
                 throw new IOException();
             }catch(Exception e){
                 if(id>=0)try{manager().remove(id);}catch(Exception ignored){}
-                result("error",tag,"下载或完整性校验失败，未安装。请重试。");
+                if(auto&&"github".equals(source)){
+                    ui(()->{
+                        busy=false;
+                        host.updateStatus("download",tag,0,"正在尝试 Gitee 同版本安装包…");
+                        download(tag,name,digest,"gitee",false);
+                    });
+                }else result("error",tag,"下载或完整性校验失败，未安装。请重试。");
             }
         }).start();
     }

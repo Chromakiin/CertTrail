@@ -110,10 +110,24 @@ export function bindTools(store){
  })
 }
 
-const localVersion='v1.31.0'
+const localVersion='v1.32.0'
 let phase='idle',online='',progress=0,detail='',inSettings=false
-const nativeUpdate=()=>window.CertTrailAndroid?.checkUpdate||window.__CERTTRAIL_DESKTOP__
+const nativeUpdate=()=>window.CertTrailAndroid?.checkUpdateFrom||window.__CERTTRAIL_DESKTOP__
+const sources={
+ github:{name:'GitHub',page:'https://github.com/Chromakiin/CertTrail/releases/latest',api:'https://api.github.com/repos/Chromakiin/CertTrail/releases/latest'},
+ gitee:{name:'Gitee',page:'https://gitee.com/chromakiin/CertTrail/releases',api:'https://gitee.com/api/v5/repos/chromakiin/CertTrail/releases/latest'}
+}
+function preference(){
+ try{const value=localStorage.getItem('ct.updateSource');if(Object.hasOwn(sources,value))return value}catch{}
+ return 'auto'
+}
+let selected=preference(),actual=selected==='gitee'?'gitee':'github'
 function updateState(next,tag='',pct=0,message=''){
+ if(next==='error'&&phase==='checking'&&selected==='auto'&&actual==='github'){
+   phase='idle'
+   return checkVersion('gitee')
+ }
+ if(next==='error'&&phase==='checking'&&actual==='gitee')message=selected==='auto'?'两个更新源均不可用，请稍后重试。':'Gitee 暂不可用，请确认镜像已发布或切换 GitHub。'
  phase=next
  if(tag)online=tag
  progress=Math.max(0,Math.min(100,Number(pct)||0))
@@ -127,38 +141,58 @@ function paintUpdate(){
    side.hidden=!ready
    side.style.display=ready?'inline-flex':'none'
    side.textContent='↓ 新版本 '+online
-   side.onclick=()=>{location.hash='#/settings';requestAnimationFrame(()=>document.querySelector('[data-update-panel]')?.scrollIntoView({block:'center'}))}
+   side.onclick=e=>{
+     if(location.hash==='#/settings/update'){
+       e.preventDefault()
+       document.getElementById('shell')?.classList.remove('shell--nav-open')
+       focusUpdate()
+     }
+   }
  }
  const panel=document.querySelector('[data-update-panel]')
  if(!panel)return
+ const picker=panel.querySelector('[data-update-source]')
+ picker.value=selected
+ picker.disabled=busy
+ picker.onchange=()=>{
+   if(busy)return
+   selected=picker.value
+   try{localStorage.setItem('ct.updateSource',selected)}catch{}
+   checkVersion()
+ }
+ panel.querySelector('[data-update-origin]').textContent=(selected==='auto'?(actual==='gitee'?'已切换至 ':'优先 '):'仅使用 ')+sources[actual].name
+ const link=panel.querySelector('[data-release-link]')
+ if(link)link.href=sources[actual].page
  const btn=panel.querySelector('button')
  panel.querySelector('strong').textContent=online||(phase==='error'?'暂不可用':'查询中…')
- panel.querySelector('small').textContent=detail||({ready:nativeUpdate()?'更新前请备份。Windows 校验后自动重启，安卓需系统确认安装。':'确认后刷新本站，部署时间可能晚于 GitHub。',current:'当前无需升级',checking:'正在查询 GitHub 正式版',download:'下载完成后自动校验 SHA-256',verify:'正在校验安装包',error:'查询失败，请检查网络后重试。'}[phase]||'')
+ panel.querySelector('small').textContent=detail||({ready:nativeUpdate()?'更新前请备份。Windows 校验后自动重启，安卓需系统确认安装。':'确认后刷新本站，部署时间可能晚于正式版。',current:'当前无需升级',checking:'正在查询 '+sources[actual].name+' 正式版',download:'下载完成后自动校验 SHA-256',verify:'正在校验安装包',error:'查询失败，请检查网络后重试。'}[phase]||'')
  btn.disabled=busy
  btn.style.setProperty('--done',(phase==='verify'?100:progress)+'%')
  btn.textContent=({ready:'确认更新',checking:'检查中…',download:progress?'下载中 '+progress+'%':'正在下载…',verify:'校验中…',error:'重新检查'}[phase]||'检查更新')
  btn.onclick=async()=>{
    if(!ready)return checkVersion()
+   const approved=online,origin=actual
    if(!storeForUpdate.demo&&!await storeForUpdate.flush())return toast('档案尚未保存，暂不更新')
-   if(phase!=='ready')return
+   if(phase!=='ready'||online!==approved||actual!==origin)return
    updateState('download')
    try{
-    if(window.CertTrailAndroid)return window.CertTrailAndroid.applyUpdate(online)
-    if(window.__CERTTRAIL_DESKTOP__)return window.chrome.webview.postMessage('install:'+online)
+    if(window.CertTrailAndroid)return window.CertTrailAndroid.applyUpdateFrom(online,actual,selected==='auto')
+    if(window.__CERTTRAIL_DESKTOP__)return window.chrome.webview.postMessage('install:'+online+':'+actual+':'+selected)
     const reg=await navigator.serviceWorker?.getRegistration()
     await reg?.update()
     location.reload()
    }catch{updateState('error',online,0,'更新失败，请重试。')}
  }
 }
-async function checkVersion(){
+async function checkVersion(source=selected==='gitee'?'gitee':'github'){
  if(['checking','download','verify'].includes(phase))return
+ actual=source
  online=''
  updateState('checking')
  try{
-   if(window.CertTrailAndroid)return window.CertTrailAndroid.checkUpdate()
-   if(window.__CERTTRAIL_DESKTOP__)return window.chrome.webview.postMessage('update')
-   const r=await fetch('https://api.github.com/repos/Chromakiin/CertTrail/releases/latest',{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
+   if(window.CertTrailAndroid)return window.CertTrailAndroid.checkUpdateFrom(actual)
+   if(window.__CERTTRAIL_DESKTOP__)return window.chrome.webview.postMessage('update:'+actual)
+   const r=await fetch(sources[actual].api,{cache:'no-store',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(12000)})
    if(!r.ok)throw Error()
    const {tag_name:tag,draft,prerelease}=await r.json()
    if(draft||prerelease||!/^v\d+\.\d+\.\d+$/.test(tag))throw Error()
@@ -166,12 +200,23 @@ async function checkVersion(){
  }catch{updateState('error')}
 }
 let storeForUpdate
-export function mountUpdate(store){
+function focusUpdate(){
+ requestAnimationFrame(()=>{
+   const panel=document.querySelector('[data-update-panel]')
+   if(!panel)return
+   panel.classList.add('is-target')
+   panel.scrollIntoView({block:'center'})
+   panel.querySelector('button:not(:disabled)')?.focus({preventScroll:true})
+ })
+}
+export function mountUpdate(store,route){
  storeForUpdate=store
  window.ctUpdate=updateState
  const settings=!!document.querySelector('[data-update-panel]')
  const enter=settings&&!inSettings
  inSettings=settings
  paintUpdate()
- if(enter||phase==='idle'&&nativeUpdate()&&!store.demo)checkVersion()
+ const targeted=settings&&route?.params?.id==='update'
+ if(targeted)focusUpdate()
+ if((enter&&!(targeted&&phase==='ready'))||phase==='idle'&&nativeUpdate()&&!store.demo)checkVersion()
 }

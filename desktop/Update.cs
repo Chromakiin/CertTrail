@@ -14,6 +14,7 @@ namespace CertTrail {
             public string digest {get;set;}
         }
         public sealed class Release {
+            public string body {get;set;}
             public string tag_name {get;set;}
             public Asset[] assets {get;set;}
             public bool draft {get;set;}
@@ -59,7 +60,28 @@ namespace CertTrail {
                 return result;
         }
         static bool busy;
-        public static async Task Check(Form owner,string requested,Action<string,string,int,string> report) {
+        const string GitHub="https://github.com/Chromakiin/CertTrail/releases/download/";
+        const string Gitee="https://gitee.com/chromakiin/CertTrail/releases/download/";
+        static Release confirmed;
+        static string confirmedSource;
+        static async Task<Release> Mirror(WebClient client,Version local){
+            client.Encoding=System.Text.Encoding.UTF8;
+            var json=await client.DownloadStringTaskAsync(new Uri("https://gitee.com/api/v5/repos/chromakiin/CertTrail/releases/latest"));
+            var release=new JavaScriptSerializer().Deserialize<Release>(json);
+            if(release==null||release.draft||release.prerelease||!System.Text.RegularExpressions.Regex.IsMatch(release.tag_name??"",@"^v[0-9]+[.][0-9]+[.][0-9]+\z"))throw new InvalidDataException();
+            var version=new Version(release.tag_name.Substring(1));
+            if(version<=new Version(local.ToString(3)))return release;
+            string name="CertTrail-"+version+".exe";
+            var asset=Array.Find(release.assets??new Asset[0],x=>x!=null&&x.name==name);
+            if(asset==null)throw new InvalidDataException();
+            var pattern=new System.Text.RegularExpressions.Regex(@"(?im)^([0-9a-f]{64}) +"+System.Text.RegularExpressions.Regex.Escape(name)+@" *\r?$");
+            var match=pattern.Match(release.body??"");
+            if(!match.Success)match=pattern.Match(await client.DownloadStringTaskAsync(new Uri(Gitee+release.tag_name+"/SHA256SUMS.txt")));
+            if(!match.Success)throw new InvalidDataException();
+            asset.digest="sha256:"+match.Groups[1].Value.ToLowerInvariant();
+            return release;
+        }
+        public static async Task Check(Shell owner,string requested,string source,bool auto,Action<string,string,int,string> report) {
             if(busy)return;
             busy=true;
             string temp=null;
@@ -69,7 +91,19 @@ namespace CertTrail {
                 using(var client=new WebClient()){
                     var local=typeof(Update).Assembly.GetName().Version;
                     client.Headers["User-Agent"]="CertTrail/"+local.ToString(3);
-                    var release=await Latest(client,local);
+                    Release release;
+                    if(String.IsNullOrEmpty(requested)){
+                        confirmed=null;
+                        var query=source=="gitee"?Mirror(client,local):Latest(client,local);
+                        if(await Task.WhenAny(query,Task.Delay(15000))!=query){
+                            client.CancelAsync();
+                            throw new TimeoutException("查询超时");
+                        }
+                        release=await query;
+                    }else{
+                        release=confirmed;
+                        if(release==null||source!=confirmedSource||release.tag_name!=requested)throw new InvalidDataException();
+                    }
                     var ver=new Version(release.tag_name.Substring(1));
                     if(owner.IsDisposed)return;
                     if(ver<=new Version(local.ToString(3))){
@@ -80,7 +114,7 @@ namespace CertTrail {
                     if(asset==null||!System.Text.RegularExpressions.Regex.IsMatch(asset.digest??"",@"^sha256:[0-9a-f]{64}$")){
                         report("error",release.tag_name,0,"尚无可校验的 Windows 安装包。");return;
                     }
-                    if(requested!=release.tag_name){report("ready",release.tag_name,0,"");return;}
+                    if(requested!=release.tag_name){confirmed=release;confirmedSource=source;report("ready",release.tag_name,0,"");return;}
                     client.DownloadProgressChanged+=(sender,e)=>{if(!owner.IsDisposed)report("download",release.tag_name,e.ProgressPercentage,"");};
                     string app=Application.ExecutablePath;
                     string stamp=Guid.NewGuid().ToString("N");
@@ -89,7 +123,20 @@ namespace CertTrail {
                     owner.Enabled=false;
                     owner.Text="证迹 · 正在下载更新";
                     stage="下载更新";
-                    await client.DownloadFileTaskAsync(new Uri("https://github.com/Chromakiin/CertTrail/releases/download/"+release.tag_name+"/"+name),temp);
+                    var suffix=release.tag_name+"/"+name;
+                    bool retryMirror=false;
+                    try{
+                        var transfer=client.DownloadFileTaskAsync(new Uri((source=="gitee"?Gitee:GitHub)+suffix),temp);
+                        if(await Task.WhenAny(transfer,Task.Delay(180000))!=transfer)client.CancelAsync();
+                        await transfer;
+                    }catch(Exception failed){
+                        if(!auto||source!="github"||(!(failed is WebException)&&!(failed is OperationCanceledException)))throw;
+                        retryMirror=true;
+                    }
+                    if(retryMirror){
+                        report("download",release.tag_name,0,"正在尝试 Gitee 同版本安装包…");
+                        await client.DownloadFileTaskAsync(new Uri(Gitee+suffix),temp);
+                    }
                     stage="校验安装包";report("verify",release.tag_name,100,"");
                     using(var file=File.OpenRead(temp))
                     using(var hash=SHA256.Create()){
@@ -107,7 +154,7 @@ namespace CertTrail {
                         if(!File.Exists(app))File.Move(backup,app);
                         throw;
                     }
-                    owner.Close();
+                    owner.CloseAfterUpdate();
                 }
             } catch(Exception error) {
                 var web=error as WebException;

@@ -488,3 +488,18 @@ import {validateBackupData} from '../assets/js/store.js'
  assert.deepEqual(deleted,['certtrail-v28'])
  listeners.fetch({request:{method:'GET',url:'https://local.test/other/private.json'},respondWith(){throw Error('越界缓存')}})
 }
+
+import {widgetPayload} from '../assets/js/reminders.js'
+{
+ const state={settings:{},certificates:[{id:'cert_1',name:'专业证书',expiresOn:'2027-10-19'},{id:'cert_old',name:'旧证',expiresOn:'2026-12-31'}],
+ exams:[{id:'later',name:'下一场',status:'registered',targetDate:'2027-05-10'},{id:'first',name:'本场',status:'preparing',targetDate:'2027-01-01',dateEstimated:true},{id:'idea',status:'idea',targetDate:'2027-03-03'}]}
+ const now=new Date(2027,0,1)
+ assert.deepEqual(widgetPayload(state,1,now),{certs:[],exams:[]})
+ const payload=widgetPayload(state,6,now)
+ assert.deepEqual(payload.certs.map(x=>x.id),['cert_1'])
+ assert.deepEqual(payload.exams.map(x=>x.id),['first','later'])
+ assert.equal(payload.exams[0].estimated,true)
+ assert.equal(payload.exams[0].name,'')
+ state.settings.widgetHidden=['4:first']
+ assert.equal(widgetPayload(state,12,now).exams[0].name,'下一场')
+}

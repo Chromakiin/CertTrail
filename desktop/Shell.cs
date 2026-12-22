@@ -187,8 +187,13 @@ namespace CertTrail
                 if (!IsLocalPage(args.Source)) return;
                 string msg;
                 try { msg = args.TryGetWebMessageAsString(); } catch { return; }
-                if((msg=="update"||msg.StartsWith("install:")) && new Uri(args.Source).Scheme=="https"){
-                    var check=CertTrail.Update.Check(this,msg=="update"?"":msg.Substring(8),(phase,tag,percent,detail)=>{
+                if(String.IsNullOrEmpty(msg))return;
+                var parts=msg.Split(':');
+                bool install=parts.Length==4 && parts[0]=="install";
+                if(install || (parts.Length==2 && parts[0]=="update")){
+                    string source=parts[install?2:1];
+                    if(source!="github"&&source!="gitee")return;
+                    var check=CertTrail.Update.Check(this,install?parts[1]:"",source,install&&parts[3]=="auto",(phase,tag,percent,detail)=>{
                         if(IsDisposed||Disposing)return;
                         var json=new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(new object[]{phase,tag,percent,detail});
                         core.ExecuteScriptAsync("window.ctUpdate && window.ctUpdate.apply(null,"+json+")");
@@ -400,6 +405,12 @@ namespace CertTrail
 
         private readonly NotifyIcon tray=new NotifyIcon();
         private void RestoreTray(){ Show(); WindowState=FormWindowState.Normal; Activate(); }
+        internal void CloseAfterUpdate()
+        {
+            tray.Visible = false;
+            Close();
+        }
+
         private void OnFormClosing(object sender, FormClosingEventArgs e)
         {
             try
